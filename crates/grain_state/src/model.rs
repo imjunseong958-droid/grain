@@ -18,9 +18,9 @@ pub use grain_bridge::event::{
     ProposalEntry as Proposal, ProposalFreshness, ProposalStatus, ProposalVersion,
     QueuedRender as RenderJob, RenderCodec, RenderQuality, RenderStatus, Snapshot,
     TimelineView as Timeline, ViewClip as Clip, ViewEffect, ViewKey, ViewMarker as Marker,
-    ViewParam, ViewSequence as SequenceInfo, ViewSource as Source, ViewTake as Take,
-    ViewTrack as Track, ViewTrackKind as TrackKind, ViewTransition as Transition, ViewWarp,
-    ViewWarpKnot,
+    ViewObserverCut, ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay, ViewParam,
+    ViewSequence as SequenceInfo, ViewSource as Source, ViewTake as Take, ViewTrack as Track,
+    ViewTrackKind as TrackKind, ViewTransition as Transition, ViewWarp, ViewWarpKnot, ViewWorld,
 };
 
 /// How the editor reads and shows a timeline.

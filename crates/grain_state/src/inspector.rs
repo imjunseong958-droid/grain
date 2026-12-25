@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 pub enum InspectorTab {
     #[default]
     Timing,
+    Output,
     Geometry,
 }
 
@@ -44,6 +45,24 @@ pub const QUICK_TRACK_FX: &[(&str, &str)] = &[
     ("audio.comp@1", "Comp"),
     ("audio.reverb@1", "Reverb"),
     ("audio.kernel@1", "Kernel"),
+];
+
+/// Quick-add Layer-E optical finishing presets surfaced in the OutputGraph Inspector.
+pub const QUICK_OPTICAL_OPS: &[(&str, Option<&str>, &str)] = &[
+    ("grade.filmic", None, "Filmic"),
+    ("blur", Some("blur"), "Blur"),
+    ("bloom", Some("bloom"), "Bloom"),
+    ("optics.vignette", None, "Vignette"),
+    ("kernel.fx", Some("map"), "Kernel"),
+];
+
+/// Quick-add Layer-E audio finishing presets surfaced in the OutputGraph Inspector.
+pub const QUICK_OUTPUT_AUDIO_OPS: &[(&str, &str)] = &[
+    ("audio.eq", "EQ"),
+    ("audio.compressor", "Comp"),
+    ("audio.limiter", "Limiter"),
+    ("audio.reverb", "Reverb"),
+    ("audio.kernel", "Kernel"),
 ];
 
 /// Current active [`SequenceInfo`] of `timeline`, matching `timeline.sequence` or falling back to
@@ -312,6 +331,158 @@ fn format_sample<T: std::fmt::Debug>(sample: &[T]) -> String {
     }
 }
 
+/// Build an [`EditOp::OutputOpSet`] adding a Layer-E optical finishing op onto `World.output`.
+pub fn op_add_output_optical_op(
+    id: &str,
+    kind: &str,
+    kernel_op: Option<&str>,
+    sequence: Option<&str>,
+) -> EditOp {
+    let mut params = BTreeMap::new();
+    let code = if kind == "kernel.fx" {
+        Some("color".to_owned())
+    } else {
+        None
+    };
+    if kind == "blur" {
+        params.insert("p0".to_owned(), 6.0);
+    }
+    EditOp::OutputOpSet {
+        channel: "optical".to_owned(),
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        kernel_op: kernel_op.map(str::to_owned),
+        code,
+        asset_path: None,
+        params,
+        mix: Some(1.0),
+        opacity: Some(1.0),
+        blend: None,
+        enabled: Some(true),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputOpSet`] adding a Layer-E audio finishing op onto `World.output`.
+pub fn op_add_output_audio_op(id: &str, kind: &str, sequence: Option<&str>) -> EditOp {
+    let code = if kind == "audio.kernel" {
+        Some("vec4(sample.x, sample.y, 0.0, 0.0)".to_owned())
+    } else {
+        None
+    };
+    EditOp::OutputOpSet {
+        channel: "audio".to_owned(),
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        kernel_op: None,
+        code,
+        asset_path: None,
+        params: BTreeMap::new(),
+        mix: Some(1.0),
+        opacity: Some(1.0),
+        blend: None,
+        enabled: Some(true),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputOpToggle`] enabling/disabling a Layer-E optical or audio op.
+pub fn op_toggle_output_op(
+    channel: &str,
+    id: &str,
+    enabled: bool,
+    sequence: Option<&str>,
+) -> EditOp {
+    EditOp::OutputOpToggle {
+        channel: channel.to_owned(),
+        id: id.to_owned(),
+        enabled,
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputOpRemove`] removing a Layer-E optical or audio op.
+pub fn op_remove_output_op(channel: &str, id: &str, sequence: Option<&str>) -> EditOp {
+    EditOp::OutputOpRemove {
+        channel: channel.to_owned(),
+        id: id.to_owned(),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputCutSet`] upserting an observer cut on `World.output`.
+pub fn op_add_output_cut(
+    id: &str,
+    observer_id: &str,
+    out_start: f64,
+    duration: f64,
+    sequence: Option<&str>,
+) -> EditOp {
+    EditOp::OutputCutSet {
+        id: id.to_owned(),
+        observer_id: observer_id.to_owned(),
+        layer: Some(0),
+        out_start,
+        duration: duration.max(0.1),
+        world_start: out_start.max(0.0),
+        time_scale: Some(1.0),
+        audio_observer_id: None,
+        audio_offset: None,
+        transition: None,
+        transition_duration: None,
+        blend: None,
+        opacity: Some(1.0),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputCutRemove`] deleting an observer cut from `World.output`.
+pub fn op_remove_output_cut(id: &str, sequence: Option<&str>) -> EditOp {
+    EditOp::OutputCutRemove {
+        id: id.to_owned(),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputOverlaySet`] adding a screen-space overlay onto `World.output`.
+pub fn op_add_output_overlay(
+    id: &str,
+    kind: &str,
+    text: Option<&str>,
+    start: f64,
+    duration: f64,
+    sequence: Option<&str>,
+) -> EditOp {
+    let stage = if kind == "subtitle" {
+        Some("burn_in".to_owned())
+    } else {
+        Some("post_grade".to_owned())
+    };
+    EditOp::OutputOverlaySet {
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        stage,
+        z_order: Some(0),
+        start: start.max(0.0),
+        duration: duration.max(0.1),
+        text: text.map(str::to_owned),
+        asset_path: None,
+        rect_norm: Some([0.0, 0.0, 1.0, 1.0]),
+        opacity: Some(1.0),
+        blend: None,
+        enabled: Some(true),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
+/// Build an [`EditOp::OutputOverlayRemove`] deleting an overlay from `World.output`.
+pub fn op_remove_output_overlay(id: &str, sequence: Option<&str>) -> EditOp {
+    EditOp::OutputOverlayRemove {
+        id: id.to_owned(),
+        sequence: sequence.map(str::to_owned),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,6 +506,37 @@ mod tests {
         let solo_json = serde_json::to_value(&solo).expect("serialize SetTrack solo");
         assert_eq!(solo_json["solo"], true);
         assert!(solo_json.get("bus").is_none());
+    }
+
+    #[test]
+    fn output_graph_ops_serialize_with_exact_gauge_protocol_wire_names() {
+        let opt = op_add_output_optical_op("blur1", "blur", Some("blur"), Some("s1"));
+        let j_opt = serde_json::to_value(&opt).expect("serialize OutputOpSet");
+        assert_eq!(j_opt["op"], "output-op-set");
+        assert_eq!(j_opt["channel"], "optical");
+        assert_eq!(j_opt["kernelOp"], "blur");
+        assert_eq!(j_opt["kind"], "blur");
+
+        let aud = op_add_output_audio_op("lim1", "audio.limiter", None);
+        let j_aud = serde_json::to_value(&aud).expect("serialize audio OutputOpSet");
+        assert_eq!(j_aud["op"], "output-op-set");
+        assert_eq!(j_aud["channel"], "audio");
+        assert_eq!(j_aud["kind"], "audio.limiter");
+
+        let tog = op_toggle_output_op("optical", "blur1", false, None);
+        let j_tog = serde_json::to_value(&tog).expect("serialize OutputOpToggle");
+        assert_eq!(j_tog["op"], "output-op-toggle");
+        assert_eq!(j_tog["enabled"], false);
+
+        let cut = op_add_output_cut("cut1", "cam0", 0.0, 2.5, Some("s1"));
+        let j_cut = serde_json::to_value(&cut).expect("serialize OutputCutSet");
+        assert_eq!(j_cut["op"], "output-cut-set");
+        assert_eq!(j_cut["observerId"], "cam0");
+
+        let ov = op_add_output_overlay("t1", "title", Some("Hello"), 0.0, 2.0, None);
+        let j_ov = serde_json::to_value(&ov).expect("serialize OutputOverlaySet");
+        assert_eq!(j_ov["op"], "output-overlay-set");
+        assert_eq!(j_ov["stage"], "post_grade");
     }
 
     #[test]
