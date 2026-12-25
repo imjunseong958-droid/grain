@@ -1,0 +1,18 @@
+[package]
+name = "grain_cloud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Release update checking, downloading, verification, and self-updating for GRAIN"
+
+[dependencies]
+hex.workspace = true
+grain_paths = { path = "../grain_paths" }
+log.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ureq = { workspace = true, features = ["json", "platform-verifier"] }
+
+[lints]
+workspace = true

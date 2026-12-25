@@ -39,3 +39,17 @@
     ```
     Keep the formulation self-contained and abstract (omit secrets, customer data, and unnecessary proprietary internals), and cite the issue URL in your reply or PR. If `gh issue create` is refused (some cloud agent sessions allow only the REST API), send the same title and body with `gh api repos/{owner}/{repo}/issues -f title="<title>" -F body=@-`. If no issue can be created, include the formatted entry and command in your reply or PR instead of a repo file.
 <!-- END lim_agent -->
+
+## Workspace boundary
+
+GRAIN is the standalone GPUI desktop studio, coding app, CLI, daemon, and MCP platform.
+Never add direct Cargo dependencies on GAUGE's physics, compositor, GPU, or FFmpeg crates:
+all 4D engine work crosses the out-of-process wire + atomic SHM RGBA8 frame boundary
+(`grain_bridge` <-> `gauge-bridge` / `gauged` / `gauge` / `gauge-mcp`).
+
+## Home folder
+
+Find a person's home folder with `grain_paths::home()`, their `~/.grain` with
+`grain_paths::user_dir()`, GAUGE's `~/.gauge` with `grain_paths::gauge_user_dir()`,
+GRAIN's cache folder with `grain_paths::cache_dir()`, and its crash folder with
+`grain_paths::crash_dir()`, never by reading `HOME` directly.

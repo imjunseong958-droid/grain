@@ -1,0 +1,17 @@
+[package]
+name = "grain_code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Zed-inspired coding workspace for GRAIN: file tree, multi-tab buffers, search, gpy runner, and pluggable CLI agent adapter"
+
+[dependencies]
+grain_paths = { path = "../grain_paths" }
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

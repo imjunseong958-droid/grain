@@ -1,0 +1,19 @@
+[package]
+name = "graind"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GRAIN workspace daemon coordinating coding sessions and delegating .gauge projects to gauged"
+
+[[bin]]
+name = "graind"
+path = "src/main.rs"
+
+[dependencies]
+grain_code = { path = "../../crates/grain_code" }
+grain_paths = { path = "../../crates/grain_paths" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

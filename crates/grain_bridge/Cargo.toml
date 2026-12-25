@@ -1,0 +1,24 @@
+[package]
+name = "grain_bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Out-of-process GAUGE bridge wire + atomic SHM RGBA8 frame client, command registry, keychain, and updater for GRAIN"
+
+[dependencies]
+async-channel.workspace = true
+grain_cloud = { path = "../grain_cloud" }
+grain_paths = { path = "../grain_paths" }
+grain_protocol = { path = "../grain_protocol" }
+grain_secrets = { path = "../grain_secrets" }
+grain_sidecar = { path = "../grain_sidecar" }
+log.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

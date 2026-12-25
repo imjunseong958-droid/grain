@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=GRAIN
+GenericName=Video Editor
+Comment=Edit video, with an agent editing beside you
+Exec="/opt/grain/bin/grain" %u
+TryExec=/opt/grain/bin/grain
+Icon=grain
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=x-scheme-handler/grain;
+StartupWMClass=grain

@@ -1,0 +1,50 @@
+name: GRAIN CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  lean-formal:
+    name: Lean 4 Formal Verification (GrainProofs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          use-mathlib-cache: false
+          build: true
+          test: true
+          lint: false
+          leanchecker: true
+          leanchecker-args: GrainProofs
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+      - name: Install Linux GPUI deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev libx11-xcb-dev \
+            libfontconfig-dev libfreetype-dev libvulkan1 libvulkan-dev \
+            mesa-vulkan-drivers mold
+      - name: Check workspace
+        env:
+          RUSTFLAGS: -C link-arg=-fuse-ld=mold
+        run: cargo check --workspace --all-targets
+      - name: Run tests
+        env:
+          RUSTFLAGS: -C link-arg=-fuse-ld=mold
+        run: cargo test --workspace

@@ -1,0 +1,52 @@
+[package]
+name = "grain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GRAIN — Native GPUI 4D Studio & Agentic Coding App powered by GAUGE"
+
+[lib]
+name = "grain"
+path = "src/grain.rs"
+test = false
+
+[[bin]]
+name = "grain"
+path = "src/main.rs"
+
+[dependencies]
+grain_bridge = { path = "../../crates/grain_bridge" }
+grain_chat = { path = "../../crates/grain_chat" }
+grain_code = { path = "../../crates/grain_code" }
+grain_launcher = { path = "../../crates/grain_launcher" }
+grain_session = { path = "../../crates/grain_session" }
+grain_sidebar = { path = "../../crates/grain_sidebar" }
+grain_stage = { path = "../../crates/grain_stage" }
+grain_state = { path = "../../crates/grain_state" }
+grain_ui = { path = "../../crates/grain_ui" }
+gpui.workspace = true
+gpui_platform.workspace = true
+image = { workspace = true, features = ["png"] }
+serde_json.workspace = true
+env_logger.workspace = true
+log.workspace = true
+mimalloc.workspace = true
+jiff = { workspace = true, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+x11rb.workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
+idna.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

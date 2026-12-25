@@ -1,0 +1,12 @@
+name = "grain_proofs"
+version = "0.1.0"
+defaultTargets = ["GrainProofs"]
+testDriver = "audit"
+
+[[lean_lib]]
+name = "GrainProofs"
+
+[[lean_exe]]
+name = "audit"
+root = "Audit"
+supportInterpreter = true
