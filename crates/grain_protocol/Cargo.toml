@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Wire DTOs, easing math, and GAUGE-GRAIN protocol types (zero engine/physics/FFmpeg dependencies)"
+description = "Wire DTOs and GAUGE-GRAIN protocol types (zero engine/physics/FFmpeg dependencies)"
 
 [dependencies]
 grain_paths = { path = "../grain_paths" }

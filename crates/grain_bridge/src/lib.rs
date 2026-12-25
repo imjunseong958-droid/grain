@@ -2,12 +2,12 @@
 //!
 //! GRAIN never links GAUGE's physics, compositor, or FFmpeg crates directly. Instead,
 //! [`Bridge::open`] spawns the external `gauge-bridge` engine worker over JSON-lines
-//! stdin/stdout (`WIRE_VERSION = 2`) plus an atomic file-backed RGBA8 frame slot
+//! stdin/stdout (`WIRE_VERSION = 3`) plus an atomic file-backed RGBA8 frame slot
 //! (`FRAME_SLOT_MAGIC = b"GFM1"` in `/dev/shm` or `$TMPDIR`).
 
 #![forbid(unsafe_code)]
 
-pub const WIRE_VERSION: u32 = 2;
+pub const WIRE_VERSION: u32 = 3;
 pub const SERVE_MCP: &str = "--serve-mcp";
 pub const REPOSITORY: &str = "https://github.com/imjunseong958-droid/grain";
 

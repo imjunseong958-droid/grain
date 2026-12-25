@@ -453,6 +453,53 @@ pub fn describe_script_line(
         "captions" if words.len() >= 2 => {
             (format!("Caption {}", clip_name(&subject)), String::new())
         }
+        "output" if words.len() >= 2 => {
+            let sub = word(1);
+            let id = word(2);
+            match sub.as_str() {
+                "cut" => {
+                    let obs = script_value(&words, "observer");
+                    let desc = if obs.is_empty() {
+                        format!("Set output cut {id}")
+                    } else {
+                        format!("Cut to {obs}")
+                    };
+                    let detail = script_seconds(&script_value(&words, "at"), fps)
+                        .map(clock_time)
+                        .unwrap_or_default();
+                    (desc, detail)
+                }
+                "optical_op" | "audio_op" => {
+                    let kind = script_value(&words, "kind");
+                    let label = if kind.is_empty() {
+                        id.clone()
+                    } else {
+                        effect_label(&kind)
+                    };
+                    let channel = if sub == "audio_op" {
+                        "audio"
+                    } else {
+                        "optical"
+                    };
+                    (format!("Add {channel} {label}"), String::new())
+                }
+                "overlay" => {
+                    let kind = script_value(&words, "kind");
+                    let text = script_value(&words, "text");
+                    let desc = if !text.is_empty() {
+                        format!("Add overlay “{text}”")
+                    } else if !kind.is_empty() {
+                        format!("Add {kind} overlay")
+                    } else {
+                        format!("Set overlay {id}")
+                    };
+                    (desc, String::new())
+                }
+                "toggle" => (format!("Toggle output op {id}"), String::new()),
+                "remove" => (format!("Remove output {id}"), word(3)),
+                _ => (as_written, String::new()),
+            }
+        }
         _ => (as_written, String::new()),
     };
     (description, detail)

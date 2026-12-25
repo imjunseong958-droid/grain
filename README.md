@@ -7,7 +7,7 @@
 GRAIN intentionally links **zero physics, compositor, or FFmpeg crates**. All 4D simulation, optics, acoustics, and rendering live in the external **GAUGE** engine (`gauge`, `gauged`, `gauge-bridge`, `gauge-mcp`), while GRAIN owns the native desktop studio, coding workspace, pluggable CLI/agent layer, daemon, and unified MCP hub:
 
 - **`grain` (`apps/grain`)**: Native GPUI Desktop Studio & Coding App (`grain_state`, `grain_ui`, `grain_session`, `grain_stage`, `grain_sidebar`, `grain_chat`, `grain_launcher`, `grain_code`).
-- **`grain_bridge` (`crates/grain_bridge`)**: Out-of-process JSON-lines wire client (`WIRE_VERSION = 2`) + atomic file-backed RGBA8 frame slot (`GFM1` in `/dev/shm` or `$TMPDIR`) connecting to `gauge-bridge`, plus command registry, OS keychain, and release updater.
+- **`grain_bridge` (`crates/grain_bridge`)**: Out-of-process JSON-lines wire client (`WIRE_VERSION = 3`) + atomic file-backed RGBA8 frame slot (`GFM1` in `/dev/shm` or `$TMPDIR`) connecting to `gauge-bridge`, plus command registry, OS keychain, and release updater.
 - **`grain_code` (`crates/grain_code`)**: Zed-inspired coding workspace (file tree, multi-tab code buffers, search, `gpy` script runner) and pluggable `AgentRunner` trait (external Claude Code / Codex today; swappable to a first-party native CLI later).
 - **`grain-cli` (`apps/grain-cli`)**: Product CLI & pluggable coding agent launcher; forwards 4D engine commands to `gauge`.
 - **`graind` (`apps/graind`)**: Workspace daemon coordinating coding sessions and delegating `.gauge` projects to `gauged`.

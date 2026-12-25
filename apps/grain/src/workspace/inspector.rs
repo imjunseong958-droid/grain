@@ -1,9 +1,11 @@
 //! Unified project Inspector modal over the window:
-//! - **Timing**: Observer-to-world TimeWarp controls and per-track Solo/Mute + insert FX chain
-//!   (add/enable/remove) dispatching typed `EditOp`s directly to `gauged`.
+//! - **Output Graph**: Layer-P World status and Layer-E OutputGraph observer cuts, optical
+//!   finishing, audio finishing, and screen-space overlays dispatching typed `EditOp::Output*`
+//!   operations directly to `gauged`.
+//! - **TimeWarp**: Observer-to-world monotonic TimeWarp controls dispatching `EditOp::SetSequence`.
 //! - **Geometry Spreadsheet**: 4-class Houdini-style `GeoTable` attribute inspector
 //!   (`Detail` / `Primitive` / `Point` / `Vertex`) with groups, world AABB bounds, Merkle hash,
-//!   and `ManifoldReport` topological health for procedural `gen=mesh@1` clips at the playhead.
+//!   and `ManifoldReport` topological health for procedural geometry at the playhead.
 //!
 //! Obeys `grain_ui::motion` ("One room", neutral surface, Reduce Motion, `theme::motion`, Kit
 //! controls, Esc and click-outside dismiss via `Workspace::open_modal`).
@@ -15,15 +17,11 @@ use gpui::{
 use grain_session::session::Session;
 use grain_state::inspector::{
     active_sequence, bounds_label, manifold_badge, op_add_output_audio_op, op_add_output_cut,
-    op_add_output_optical_op, op_add_output_overlay, op_add_track_fx, op_remove_output_cut,
-    op_remove_output_op, op_remove_output_overlay, op_remove_track_fx, op_set_sequence_warp,
-    op_set_track_muted, op_set_track_solo, op_toggle_output_op, op_toggle_track_fx,
-    spreadsheet_rows, warp_summary, GeoAttrClass, InspectorTab, QUICK_OPTICAL_OPS,
-    QUICK_OUTPUT_AUDIO_OPS, QUICK_TRACK_FX,
+    op_add_output_optical_op, op_add_output_overlay, op_remove_output_cut, op_remove_output_op,
+    op_remove_output_overlay, op_set_sequence_warp, op_toggle_output_op, spreadsheet_rows,
+    warp_summary, GeoAttrClass, InspectorTab, QUICK_OPTICAL_OPS, QUICK_OUTPUT_AUDIO_OPS,
 };
-use grain_state::model::{
-    EditOp, GeoSpreadsheet, Track, TrackKind, ViewOutputGraph, ViewOutputKernelOp,
-};
+use grain_state::model::{EditOp, GeoSpreadsheet, ViewOutputGraph, ViewOutputKernelOp};
 use grain_ui::icons::Icon;
 use grain_ui::motion;
 use grain_ui::theme::{self, motion as scene, radius, space, text};
@@ -40,7 +38,7 @@ fn bind_inspector(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", CloseInspector, Some(INSPECTOR))]);
 }
 
-/// Unified Timing & Geometry Spreadsheet inspector opened over the window via
+/// Unified Output Graph, TimeWarp & Geometry Spreadsheet inspector opened over the window via
 /// [`super::Workspace::open_modal`].
 pub struct InspectorView {
     session: gpui::Entity<Session>,
@@ -62,7 +60,7 @@ impl InspectorView {
         Self {
             session,
             focus_handle: cx.focus_handle(),
-            tab: InspectorTab::Timing,
+            tab: InspectorTab::Output,
             tab_switch: 0,
             attr_class: GeoAttrClass::Point,
             selected_clip: None,
@@ -92,7 +90,7 @@ impl InspectorView {
             return div()
                 .p(px(space::S16))
                 .child(ui::label(
-                    "Connect to gauged to inspect observer TimeWarp and audio tracks.",
+                    "Connect to gauged to inspect observer TimeWarp.",
                     text::BODY,
                     theme::ink3(),
                 ))
@@ -101,34 +99,13 @@ impl InspectorView {
         let tl = &session.state.snapshot.timeline;
         let seq = active_sequence(tl);
         let seq_id = seq.map(|s| s.id.clone());
-        let seq_dur = seq.map_or(4.0, |s| s.duration.max(1.0));
+        let seq_dur = tl.duration.max(seq.map_or(4.0, |s| s.duration)).max(1.0);
         let warp_text = seq
             .map(warp_summary)
             .unwrap_or_else(|| "Linear (1.00×)".to_owned());
         let has_warp = seq.and_then(|s| s.warp.as_ref()).is_some();
 
-        let audio_tracks: Vec<Track> = tl
-            .tracks
-            .iter()
-            .filter(|t| t.kind == TrackKind::Audio)
-            .cloned()
-            .collect();
-
-        let timing_card =
-            self.render_timing_card(seq_id.clone(), seq_dur, &warp_text, has_warp, cx);
-
-        let mut tracks_col = div().flex().flex_col().gap(px(space::S8));
-        if audio_tracks.is_empty() {
-            tracks_col = tracks_col.child(ui::label(
-                "No audio tracks in this sequence.",
-                text::BODY,
-                theme::ink3(),
-            ));
-        } else {
-            for track in &audio_tracks {
-                tracks_col = tracks_col.child(self.render_track_card(track, seq_id.clone(), cx));
-            }
-        }
+        let timing_card = self.render_timing_card(seq_id, seq_dur, &warp_text, has_warp, cx);
 
         div()
             .id("inspector-timing-scroll")
@@ -141,11 +118,10 @@ impl InspectorView {
             .p(px(space::S16))
             .child(timing_card)
             .child(ui::label(
-                "AUDIO TRACKS · SOLO / FX",
-                text::META_STRONG,
+                "Audio finishing ops live on Layer-E Output Graph → Audio Finishing.",
+                text::META,
                 theme::ink3(),
             ))
-            .child(tracks_col)
             .into_any_element()
     }
 
@@ -219,151 +195,6 @@ impl InspectorView {
                     )
                     .child(warp_btns),
             )
-            .into_any_element()
-    }
-
-    fn render_track_card(
-        &self,
-        track: &Track,
-        seq_id: Option<String>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let tid = track.id.clone();
-        let next_solo = !track.solo;
-        let next_muted = !track.muted;
-        let seq_solo = seq_id.clone();
-        let seq_mute = seq_id.clone();
-        let tid_solo = tid.clone();
-        let tid_mute = tid.clone();
-
-        let header = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(space::S8))
-            .child(ui::label(track.id.clone(), text::BODY_NAME, theme::ink()))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(space::S4))
-                    .child(
-                        ui::button(SharedString::from(format!("solo-{tid}")), "Solo")
-                            .small()
-                            .kind(if track.solo {
-                                ui::Kind::Primary
-                            } else {
-                                ui::Kind::Secondary
-                            })
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.apply(
-                                    op_set_track_solo(&tid_solo, next_solo, seq_solo.as_deref()),
-                                    cx,
-                                );
-                            })),
-                    )
-                    .child(
-                        ui::button(SharedString::from(format!("mute-{tid}")), "Mute")
-                            .small()
-                            .kind(if track.muted {
-                                ui::Kind::Danger
-                            } else {
-                                ui::Kind::Secondary
-                            })
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.apply(
-                                    op_set_track_muted(&tid_mute, next_muted, seq_mute.as_deref()),
-                                    cx,
-                                );
-                            })),
-                    ),
-            );
-
-        // Track FX chain
-        let mut fx_row = div().flex().flex_wrap().items_center().gap(px(space::S4));
-        fx_row = fx_row.child(ui::label("FX:", text::META_STRONG, theme::ink3()));
-        for (idx, fx) in track.effects.iter().enumerate() {
-            let tid_tog = tid.clone();
-            let tid_rem = tid.clone();
-            let seq_tog = seq_id.clone();
-            let seq_rem = seq_id.clone();
-            let next_en = !fx.enabled;
-            let fx_name = fx.fx.clone();
-            fx_row = fx_row.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(space::S2))
-                    .rounded(px(radius::SMALL))
-                    .bg(theme::well())
-                    .border_1()
-                    .border_color(theme::line())
-                    .px(px(space::S4))
-                    .py(px(space::S2))
-                    .child(
-                        ui::button(
-                            SharedString::from(format!("tfx-tog-{tid}-{idx}")),
-                            if fx.enabled {
-                                fx_name
-                            } else {
-                                format!("{fx_name} (off)")
-                            },
-                        )
-                        .small()
-                        .ghost()
-                        .on_click(cx.listener(
-                            move |this, _: &ClickEvent, _, cx| {
-                                this.apply(
-                                    op_toggle_track_fx(&tid_tog, idx, next_en, seq_tog.as_deref()),
-                                    cx,
-                                );
-                            },
-                        )),
-                    )
-                    .child(
-                        ui::icon_button(
-                            SharedString::from(format!("tfx-del-{tid}-{idx}")),
-                            Icon::Close,
-                        )
-                        .tooltip("Remove effect")
-                        .on_click(cx.listener(
-                            move |this, _: &ClickEvent, _, cx| {
-                                this.apply(
-                                    op_remove_track_fx(&tid_rem, idx, seq_rem.as_deref()),
-                                    cx,
-                                );
-                            },
-                        )),
-                    ),
-            );
-        }
-        for &(fx_id, label) in QUICK_TRACK_FX {
-            let tid_add = tid.clone();
-            let seq_add = seq_id.clone();
-            fx_row = fx_row.child(
-                ui::button(
-                    SharedString::from(format!("tfx-add-{tid}-{label}")),
-                    format!("+{label}"),
-                )
-                .small()
-                .ghost()
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.apply(op_add_track_fx(&tid_add, fx_id, seq_add.as_deref()), cx);
-                })),
-            );
-        }
-
-        div()
-            .rounded(px(radius::CARD))
-            .bg(theme::card())
-            .border_1()
-            .border_color(theme::line())
-            .p(px(space::S12))
-            .flex()
-            .flex_col()
-            .gap(px(space::S8))
-            .child(header)
-            .child(fx_row)
             .into_any_element()
     }
 
@@ -1092,8 +923,8 @@ impl Render for InspectorView {
         let tabs = ui::segmented(
             "inspector-tabs",
             &[
-                (InspectorTab::Timing, "Timing"),
                 (InspectorTab::Output, "Output Graph"),
+                (InspectorTab::Timing, "TimeWarp"),
                 (InspectorTab::Geometry, "Geometry Spreadsheet"),
             ],
             self.tab,
@@ -1102,8 +933,8 @@ impl Render for InspectorView {
             },
         );
         let content = match self.tab {
-            InspectorTab::Timing => self.render_timing(cx),
             InspectorTab::Output => self.render_output_graph(cx),
+            InspectorTab::Timing => self.render_timing(cx),
             InspectorTab::Geometry => self.render_geometry_spreadsheet(cx),
         };
         div()
