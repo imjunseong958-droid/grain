@@ -329,7 +329,7 @@ impl Artwork {
             state.workers += 1;
             let shared = self.shared.clone();
             let started = std::thread::Builder::new()
-                .name("kerf-artwork".into())
+                .name("grain-artwork".into())
                 .spawn(move || work(&shared));
             if started.is_err() {
                 state.workers -= 1;

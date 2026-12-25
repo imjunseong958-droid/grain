@@ -32,9 +32,9 @@ AppName=GRAIN
 AppVersion={#Version}
 AppVerName=GRAIN {#Version}
 AppPublisher=GRAIN
-AppPublisherURL=https://github.com/imjunseong958-droid/industrial-grain
-AppSupportURL=https://github.com/imjunseong958-droid/industrial-grain/issues
-AppUpdatesURL=https://github.com/imjunseong958-droid/industrial-grain/releases
+AppPublisherURL=https://github.com/imjunseong958-droid/grain
+AppSupportURL=https://github.com/imjunseong958-droid/grain/issues
+AppUpdatesURL=https://github.com/imjunseong958-droid/grain/releases
 ; For this user only: %LOCALAPPDATA%\Programs, the user's Start menu, and HKCU.
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\GRAIN
@@ -45,10 +45,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 UninstallDisplayName=GRAIN
 UninstallDisplayIcon={app}\grain.exe
-; The installer's own icon: Kerf's, the one grain.exe carries (tools/grain-icon makes
-; it from apps/grain/assets/icon/industrial-grain.svg). Relative to this file.
-SetupIconFile=..\..\assets\icon\industrial-grain.ico
-; Tells Explorer the grain: scheme changed.
+; The installer's own icon, matching the one grain.exe carries. Relative to this file.
+SetupIconFile=..\..\assets\icon\grain.ico
+; Tells Explorer the gauge:/grain: schemes changed.
 ChangesAssociations=yes
 ; An open editor is closed before its files are replaced or removed.
 CloseApplications=yes
@@ -62,12 +61,16 @@ WizardStyle=modern
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\GRAIN"; Filename: "{app}\grain.exe"; WorkingDir: "{app}"; Comment: "Edit video by asking"
+Name: "{autoprograms}\GRAIN"; Filename: "{app}\grain.exe"; WorkingDir: "{app}"; Comment: "4D Studio & Agentic Coding App powered by GAUGE"
 
 #ifndef WithoutLinks
 [Registry]
-; grain://<project>/rev<N>[@TC] opens the editor with the link as its argument.
+; gauge:// and grain://<project>/rev<N>[@TC] open GRAIN with the link as its argument.
 ; HKA is HKCU in a per-user install.
+Root: HKA; Subkey: "Software\Classes\gauge"; ValueType: string; ValueName: ""; ValueData: "URL:GAUGE link"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\gauge"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\gauge\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\grain.exe"",0"
+Root: HKA; Subkey: "Software\Classes\gauge\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\grain.exe"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\grain"; ValueType: string; ValueName: ""; ValueData: "URL:GRAIN link"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\grain"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\grain\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\grain.exe"",0"

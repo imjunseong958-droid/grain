@@ -1,5 +1,5 @@
 //! What the bridge says, as the editor reads and shows it. The types are
-//! the bridge's own (kerf-runtime's timeline view, kerf-bridge's events),
+//! the bridge's own (gauge-runtime's timeline view, gauge-bridge's events),
 //! under the editor's names; what the editor adds to them (how a clip, a
 //! track, a media or a proposal is named and shown) is here, as an
 //! extension trait for each. The window takes its snapshot from the bridge's
@@ -374,28 +374,28 @@ pub enum Speaker {
 }
 
 impl Speaker {
-    /// As a conversation keeps it: `you` or `kerf`.
+    /// As a conversation keeps it: `you` or `gauge`.
     pub fn wire(self) -> &'static str {
         match self {
             Speaker::You => "you",
-            Speaker::GRAIN => "kerf",
+            Speaker::GRAIN => "gauge",
         }
     }
 }
 
 /// Who said a turn, as the editor tells them apart.
 pub trait TurnShow {
-    /// GRAIN for a `kerf` turn, else the person.
+    /// GRAIN for a `gauge` (or legacy `kerf`) turn, else the person.
     fn speaker(&self) -> Speaker;
 
     /// Whether the editor shows it: a turn of the person (`you`, or one
-    /// that does not say) or of GRAIN (`kerf`); one of anyone else is left out.
+    /// that does not say) or of GAUGE/GRAIN (`gauge`, legacy `kerf`); one of anyone else is left out.
     fn is_shown(&self) -> bool;
 }
 
 impl TurnShow for Turn {
     fn speaker(&self) -> Speaker {
-        if self.kind == "kerf" {
+        if matches!(self.kind.as_str(), "gauge" | "kerf") {
             Speaker::GRAIN
         } else {
             Speaker::You
@@ -403,7 +403,7 @@ impl TurnShow for Turn {
     }
 
     fn is_shown(&self) -> bool {
-        matches!(self.kind.as_str(), "" | "you" | "kerf")
+        matches!(self.kind.as_str(), "" | "you" | "gauge" | "kerf")
     }
 }
 
@@ -547,5 +547,43 @@ pub fn length(seconds: f64) -> String {
         format!("{}:{:02}:{:02}", secs / 3600, (secs / 60) % 60, secs % 60)
     } else {
         format!("{}:{:02}", secs / 60, secs % 60)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn speaker_and_turn_show_recognize_gauge_and_legacy_kerf_turns() {
+        assert_eq!(Speaker::You.wire(), "you");
+        assert_eq!(Speaker::GRAIN.wire(), "gauge");
+
+        let gauge_turn = Turn {
+            kind: "gauge".into(),
+            ..Turn::default()
+        };
+        assert!(gauge_turn.is_shown());
+        assert_eq!(gauge_turn.speaker(), Speaker::GRAIN);
+
+        let legacy_turn = Turn {
+            kind: "kerf".into(),
+            ..Turn::default()
+        };
+        assert!(legacy_turn.is_shown());
+        assert_eq!(legacy_turn.speaker(), Speaker::GRAIN);
+
+        let user_turn = Turn {
+            kind: "you".into(),
+            ..Turn::default()
+        };
+        assert!(user_turn.is_shown());
+        assert_eq!(user_turn.speaker(), Speaker::You);
+
+        let hidden_turn = Turn {
+            kind: "system".into(),
+            ..Turn::default()
+        };
+        assert!(!hidden_turn.is_shown());
     }
 }

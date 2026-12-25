@@ -542,7 +542,7 @@ fn other_rows(document_diff: &str) -> Vec<(String, String, String)> {
         let Some(kind) = words.next() else {
             continue;
         };
-        if indent >= 4 || kind == "world" || kind == "kerf" {
+        if indent >= 4 || matches!(kind, "world" | "gauge" | "kerf") {
             continue;
         }
         let thing = match words.next().filter(|id| !id.contains('=')) {

@@ -8,7 +8,6 @@ description = "GRAIN data model (no GPUI): bridge state, settings, links"
 
 [lib]
 path = "src/grain_state.rs"
-test = false
 
 [dependencies]
 grain_bridge = { path = "../grain_bridge" }

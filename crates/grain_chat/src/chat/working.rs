@@ -342,7 +342,7 @@ impl ChatView {
                                     div()
                                         .size(px(4.0))
                                         .rounded_full()
-                                        .bg(theme::activity::kerf()),
+                                        .bg(theme::activity::grain()),
                                 )
                                 .child(ui::label("Steering…", text::META, theme::ink3())),
                         );
@@ -531,7 +531,7 @@ impl ChatView {
 
         list.children(visible.into_iter().map(|(i, step)| {
             let (icon, color) = match step.state {
-                StepState::Running => (Icon::Dot, theme::activity::kerf()),
+                StepState::Running => (Icon::Dot, theme::activity::grain()),
                 StepState::Done => (step_icon(&step.text), theme::ink3()),
                 StepState::Failed => (Icon::Close, theme::neg()),
             };
@@ -854,7 +854,7 @@ fn work_mark(started: Instant, stopping: bool) -> gpui::Div {
             .bg(if stopping {
                 theme::ink3()
             } else {
-                theme::activity::kerf()
+                theme::activity::grain()
             })
             .opacity(light)
     };

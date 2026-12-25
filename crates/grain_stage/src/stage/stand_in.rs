@@ -4,7 +4,7 @@
 //! the newest crossfading in over the last; with no poster, words
 //! ("Connecting to gauged…", "No picture yet", the project's name).
 
-use super::activity::kerf_cutting;
+use super::activity::grain_cutting;
 use super::StageView;
 use gpui::{div, prelude::*, px, App, Bounds, Context, Div, Pixels, RenderImage, SharedString};
 use grain_bridge::event::PreviewStatus;
@@ -115,7 +115,7 @@ impl StageView {
     /// clip's at the playhead; none whose poster has not come.
     fn poster_media(&self, session: &Session) -> Option<String> {
         let timeline = session.timeline();
-        let cutting = kerf_cutting(
+        let cutting = grain_cutting(
             session.state.work.busy(),
             timeline.has_clips(),
             session.state.snapshot.proposal_timeline.is_some(),

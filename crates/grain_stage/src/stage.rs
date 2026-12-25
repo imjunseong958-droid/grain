@@ -25,7 +25,7 @@ mod reel;
 mod stand_in;
 mod transport;
 
-pub use activity::{kerf_cutting, pulse_level};
+pub use activity::{grain_cutting, pulse_level};
 pub use hud::{render_card_shows, render_stop_holds, RenderCard};
 pub use picture::{
     active_interactions, shown_aspect, snap_bounds, wide, zoom_words, zoomed, InteractionPin,
@@ -61,14 +61,14 @@ use std::time::Instant;
 /// percent of the frame's own pixels, 0 to fit it. The window carries it
 /// out, bringing the picture in for it.
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
-#[action(namespace = kerf, no_json)]
+#[action(namespace = grain, no_json)]
 pub struct SetZoom {
     pub percent: u32,
 }
 
 /// The viewer's render pass chosen from the app's menu (View ▸ Viewer Pass).
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
-#[action(namespace = kerf, no_json)]
+#[action(namespace = grain, no_json)]
 pub struct SetViewerPass {
     pub pass: grain_bridge::Pass,
 }

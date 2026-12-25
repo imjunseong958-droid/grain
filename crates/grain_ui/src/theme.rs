@@ -197,7 +197,7 @@ pub fn contrast(a: Rgba, b: Rgba) -> f32 {
 pub mod activity {
     use gpui::{rgb, rgba, Rgba};
     /// GRAIN looking or cutting.
-    pub fn kerf() -> Rgba {
+    pub fn grain() -> Rgba {
         super::accent_ink()
     }
     /// The computer rendering or making: the one bright colour.

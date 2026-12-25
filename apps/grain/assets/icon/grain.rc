@@ -1,0 +1,4 @@
+// The editor's icon as a resource of grain.exe, compiled in by the
+// crate's build.rs (embed-resource). Windows takes the first icon in a program
+// for the program's own, so it stays the first, and the only one.
+IDI_ICON1 ICON "grain.ico"

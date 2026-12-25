@@ -1,5 +1,5 @@
 //! What a person lets an agent do without asking: their own
-//! `~/.gauge/agent.json` (`KERF_AGENT` names another file), outside any
+//! `~/.gauge/agent.json` (`GAUGE_AGENT` names another file), outside any
 //! project, so a project cannot grant itself an agent that runs its
 //! recipes, as it cannot name the programs they run.
 //!
@@ -22,7 +22,7 @@
 //! The editor's chat has the same three modes beside its composer. What is
 //! chosen there holds for the turns sent from it, in place of the file's
 //! `permissions`: the built-in agent is given it directly, and Claude Code's
-//! `gauge-mcp` reads it from `KERF_AGENT_PERMISSIONS`, which the editor sets
+//! `gauge-mcp` reads it from `GAUGE_AGENT_PERMISSIONS`, which the editor sets
 //! for the turn. The person sets both, never a project.
 
 use serde::Deserialize;
@@ -38,11 +38,11 @@ pub const DEFAULT_PREVIEWS: u32 = 30;
 
 /// The variable that names a mode in place of the file's: the editor sets it
 /// for the `gauge-mcp` a chat turn on another program (Claude Code, Codex) starts.
-pub const MODE_VARIABLE: &str = "KERF_AGENT_PERMISSIONS";
+pub const MODE_VARIABLE: &str = "GAUGE_AGENT_PERMISSIONS";
 
 /// Optional environment override (`1`/`true`/`0`/`false`) allowing or denying Python `run`
 /// script execution independently of `makes` / `Mode::Auto`.
-pub const RUN_SCRIPTS_VARIABLE: &str = "KERF_AGENT_RUN_SCRIPTS";
+pub const RUN_SCRIPTS_VARIABLE: &str = "GAUGE_AGENT_RUN_SCRIPTS";
 
 /// What an agent may do without a person saying yes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -146,13 +146,13 @@ struct File {
 }
 
 impl Permissions {
-    /// The person's: the file `KERF_AGENT` names, or `~/.gauge/agent.json`.
+    /// The person's: the file `GAUGE_AGENT` names, or `~/.gauge/agent.json`.
     /// No file is `ask`.
     pub fn load() -> Result<Self, String> {
-        let file = std::env::var_os("KERF_AGENT")
+        let file = std::env::var_os("GAUGE_AGENT")
             .filter(|path| !path.is_empty())
             .map(PathBuf::from)
-            .or_else(|| grain_paths::user_dir().map(|folder| folder.join("agent.json")))
+            .or_else(|| grain_paths::gauge_user_dir().map(|folder| folder.join("agent.json")))
             .unwrap_or_else(|| PathBuf::from("agent.json"));
         let chosen = std::env::var_os(MODE_VARIABLE).filter(|name| !name.is_empty());
         let runs_env = std::env::var_os(RUN_SCRIPTS_VARIABLE).filter(|v| !v.is_empty());
@@ -194,7 +194,7 @@ impl Permissions {
         }
     }
 
-    /// Apply an optional `KERF_AGENT_RUN_SCRIPTS` environment override (`true`/`false`/`1`/`0`).
+    /// Apply an optional `GAUGE_AGENT_RUN_SCRIPTS` environment override (`true`/`false`/`1`/`0`).
     pub fn with_runs_env(mut self, raw: Option<&str>) -> Result<Self, String> {
         if let Some(text) = raw {
             self.runs = Some(match text.trim().to_ascii_lowercase().as_str() {
@@ -351,7 +351,7 @@ mod tests {
         );
 
         // Explicitly downgrading a turn to `ask` clears file-level `runs: true`,
-        // while `KERF_AGENT_RUN_SCRIPTS` can override explicitly and rejects invalid values.
+        // while `GAUGE_AGENT_RUN_SCRIPTS` can override explicitly and rejects invalid values.
         let downgraded = edits_with_runs.clone().in_mode(Some("ask")).unwrap();
         assert!(!downgraded.runs_scripts());
         assert!(!edits_with_runs.clone().with_mode(Mode::Ask).runs_scripts());

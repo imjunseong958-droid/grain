@@ -815,7 +815,9 @@ impl EditorState {
                                 }) {
                                     self.work.activity.remove(index);
                                 }
-                            } else if last.kind == "kerf" && self.work.request.is_none() {
+                            } else if matches!(last.kind.as_str(), "gauge" | "kerf")
+                                && self.work.request.is_none()
+                            {
                                 // The completed turn just persisted: clear its finished live rows
                                 // while preserving any unabsorbed boundary steers so the answer
                                 // never renders twice or loses pending follow-ups.

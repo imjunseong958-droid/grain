@@ -1,11 +1,11 @@
 #!/bin/sh
-# Adds Industrial Kerf to the desktop's applications and makes it the program that opens
-# kerf:// project links, for this user alone and with no administrator: it writes
-# $XDG_DATA_HOME/applications/industrial-kerf.desktop, which runs this folder's bin/kerf-editor,
-# names it the default for x-scheme-handler/kerf in $XDG_CONFIG_HOME/mimeapps.list, as
-# xdg-mime would, and copies this folder's icons/ to
-# $XDG_DATA_HOME/icons/hicolor/<size>x<size>/apps/industrial-kerf.png, where the entry's
-# Icon=industrial-kerf finds them. Run it again after moving the folder; --remove takes all
+# Adds GRAIN to the desktop's applications and makes it the program that opens
+# gauge:// and grain:// project links, for this user alone and with no administrator:
+# it writes $XDG_DATA_HOME/applications/grain.desktop, which runs this folder's bin/grain,
+# names it the default for x-scheme-handler/gauge and x-scheme-handler/grain in
+# $XDG_CONFIG_HOME/mimeapps.list, and copies this folder's icons/ to
+# $XDG_DATA_HOME/icons/hicolor/<size>x<size>/apps/grain.png, where the entry's
+# Icon=grain finds them. Run it again after moving the folder; --remove takes all
 # three away.
 #
 #   ./install-desktop-entry.sh [--remove]
@@ -15,19 +15,21 @@ here="$(cd "$(dirname "$0")" && pwd)"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
 applications="$data/applications"
-entry="$applications/industrial-kerf.desktop"
+entry="$applications/grain.desktop"
 mimeapps="$config/mimeapps.list"
-scheme="x-scheme-handler/kerf"
+schemes="x-scheme-handler/gauge x-scheme-handler/grain"
 # The user's part of the hicolor theme, which every icon theme falls back to.
 hicolor="$data/icons/hicolor"
 icon_sizes="16 24 32 48 64 128 256 512"
 
-# mimeapps.list with the default for kerf:// set to $1, or taken out when $1 is empty; the
-# rest of the file as it was. Only a default that is Kerf's is taken out.
+# mimeapps.list with the default for scheme $1 set to $2, or taken out when $2 is empty; the
+# rest of the file as it was. Only a default that is GRAIN's is taken out.
 set_default() {
+    scheme="$1"
+    desktop="$2"
     mkdir -p "$config"
     [ -f "$mimeapps" ] || : > "$mimeapps"
-    awk -v key="$scheme" -v value="$1" '
+    awk -v key="$scheme" -v value="$desktop" '
         function put() { if (value != "" && !done) { print key "=" value; done = 1 } }
         /^\[/ {
             if (section == "[Default Applications]") put()
@@ -37,7 +39,7 @@ set_default() {
         }
         section == "[Default Applications]" && index($0, key "=") == 1 {
             if (value != "") put()
-            else if ($0 != key "=industrial-kerf.desktop") print
+            else if ($0 != key "=grain.desktop") print
             next
         }
         { print }
@@ -49,8 +51,8 @@ set_default() {
                 print key "=" value
             }
         }
-    ' "$mimeapps" > "$mimeapps.kerf-new"
-    mv "$mimeapps.kerf-new" "$mimeapps"
+    ' "$mimeapps" > "$mimeapps.grain-new"
+    mv "$mimeapps.grain-new" "$mimeapps"
 }
 
 refresh() {
@@ -66,10 +68,10 @@ refresh() {
     fi
 }
 
-# Kerf's icons out of the theme, and the folders that held nothing else.
+# GRAIN's icons out of the theme, and the folders that held nothing else.
 remove_icons() {
     for size in $icon_sizes; do
-        rm -f "$hicolor/${size}x${size}/apps/industrial-kerf.png"
+        rm -f "$hicolor/${size}x${size}/apps/grain.png"
         rmdir "$hicolor/${size}x${size}/apps" "$hicolor/${size}x${size}" 2> /dev/null || true
     done
     # The cache this script wrote names nothing once the icons are gone.
@@ -81,10 +83,14 @@ remove_icons() {
 
 if [ "${1:-}" = "--remove" ]; then
     rm -f "$entry"
-    [ -f "$mimeapps" ] && set_default ""
+    if [ -f "$mimeapps" ]; then
+        for scheme in $schemes; do
+            set_default "$scheme" ""
+        done
+    fi
     remove_icons
     refresh
-    echo "Industrial Kerf is no longer among this user's applications, nor opens kerf:// links."
+    echo "GRAIN is no longer among this user's applications, nor opens gauge:// or grain:// links."
     exit 0
 fi
 if [ -n "${1:-}" ]; then
@@ -92,7 +98,7 @@ if [ -n "${1:-}" ]; then
     exit 2
 fi
 
-editor="$here/bin/kerf-editor"
+editor="$here/bin/grain"
 [ -x "$editor" ] || { echo "No editor at $editor: run this from the unpacked folder" >&2; exit 1; }
 # The desktop entry quotes the path; these would need escapes desktops do not all read alike.
 case "$editor" in
@@ -104,32 +110,34 @@ case "$editor" in
 esac
 
 for size in $icon_sizes; do
-    [ -f "$here/icons/industrial-kerf-$size.png" ] ||
-        { echo "No icons/industrial-kerf-$size.png in $here: run this from the unpacked folder" >&2; exit 1; }
+    [ -f "$here/icons/grain-$size.png" ] ||
+        { echo "No icons/grain-$size.png in $here: run this from the unpacked folder" >&2; exit 1; }
 done
 for size in $icon_sizes; do
     mkdir -p "$hicolor/${size}x${size}/apps"
-    cp "$here/icons/industrial-kerf-$size.png" "$hicolor/${size}x${size}/apps/industrial-kerf.png.kerf-new"
-    mv "$hicolor/${size}x${size}/apps/industrial-kerf.png.kerf-new" "$hicolor/${size}x${size}/apps/industrial-kerf.png"
+    cp "$here/icons/grain-$size.png" "$hicolor/${size}x${size}/apps/grain.png.grain-new"
+    mv "$hicolor/${size}x${size}/apps/grain.png.grain-new" "$hicolor/${size}x${size}/apps/grain.png"
 done
 
 mkdir -p "$applications"
-cat > "$entry.kerf-new" <<EOF
+cat > "$entry.grain-new" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.5
-Name=Industrial Kerf
-GenericName=Video Editor
-Comment=Edit video, with an agent editing beside you
+Name=GRAIN
+GenericName=4D Studio & Coding App
+Comment=4D Studio and Agentic Coding App powered by GAUGE
 Exec="$editor" %u
 TryExec=$editor
-Icon=industrial-kerf
+Icon=grain
 Terminal=false
-Categories=AudioVideo;Video;AudioVideoEditing;
-MimeType=$scheme;
-StartupWMClass=industrial-kerf
+Categories=Development;Graphics;AudioVideo;Video;
+MimeType=x-scheme-handler/gauge;x-scheme-handler/grain;
+StartupWMClass=grain
 EOF
-mv "$entry.kerf-new" "$entry"
-set_default "industrial-kerf.desktop"
+mv "$entry.grain-new" "$entry"
+for scheme in $schemes; do
+    set_default "$scheme" "grain.desktop"
+done
 refresh
-echo "Industrial Kerf is among this user's applications, and opens kerf:// links ($entry)."
+echo "GRAIN is among this user's applications, and opens gauge:// and grain:// links ($entry)."

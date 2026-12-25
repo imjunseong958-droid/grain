@@ -26,7 +26,7 @@ pub(super) enum Hue {
 impl Hue {
     pub(super) fn color(self) -> Rgba {
         match self {
-            Hue::GRAIN => theme::activity::kerf(),
+            Hue::GRAIN => theme::activity::grain(),
             Hue::Computer => theme::activity::gpu(),
         }
     }
@@ -55,7 +55,7 @@ impl Said {
 /// Whether the chip says GRAIN is cutting rather than looking: GRAIN works
 /// (`busy`) on a cut it proposes for an empty program (no clips of its own,
 /// a proposed timeline there).
-pub fn kerf_cutting(busy: bool, program_has_clips: bool, proposal_timeline: bool) -> bool {
+pub fn grain_cutting(busy: bool, program_has_clips: bool, proposal_timeline: bool) -> bool {
     busy && !program_has_clips && proposal_timeline
 }
 
@@ -144,7 +144,7 @@ impl StageView {
             return (Some(Hue::Computer), Some(Said::words(rendering)));
         }
         if state.work.busy() {
-            let cutting = kerf_cutting(
+            let cutting = grain_cutting(
                 true,
                 session.timeline().has_clips(),
                 state.snapshot.proposal_timeline.is_some(),

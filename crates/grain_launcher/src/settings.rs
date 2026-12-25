@@ -170,7 +170,7 @@ pub struct SettingsView {
     zero_model: bool,
     /// What saving or rescanning local `.gmdl` settings came to, and whether it failed.
     gmdl_status: Option<(SharedString, bool)>,
-    /// The project's `.kerf/mcp.json`, as edited here.
+    /// The project's `.gauge/mcp.json`, as edited here.
     servers: Entity<TextInput>,
     /// What loading or saving the servers came to, and whether it failed.
     servers_status: Option<(SharedString, bool)>,
@@ -268,8 +268,8 @@ impl SettingsView {
             cx.subscribe_in(&key, window, Self::key_event),
             cx.subscribe_in(&base_url, window, Self::base_url_event),
             cx.subscribe_in(&servers, window, Self::servers_event),
-            cx.subscribe_in(&geode_path, window, Self::kmdl_event),
-            cx.subscribe_in(&glint_path, window, Self::kmdl_event),
+            cx.subscribe_in(&geode_path, window, Self::gmdl_event),
+            cx.subscribe_in(&glint_path, window, Self::gmdl_event),
             cx.subscribe(&session, |this, _, event: &BridgeEvent, cx| {
                 this.bridge_event(&event.0, cx)
             }),
@@ -711,7 +711,7 @@ impl SettingsView {
         cx.notify();
     }
 
-    fn kmdl_event(
+    fn gmdl_event(
         &mut self,
         _: &Entity<TextInput>,
         event: &InputEvent,
@@ -785,8 +785,8 @@ impl SettingsView {
         let connected = self.session.read(cx).has_project();
         let file = grain_protocol::GenerationSettings::default_file();
         let exists = file.is_file();
-        let models_dir = grain_paths::user_dir().map(|folder| folder.join("models"));
-        let discovered_geode = discover_local_kmdl(
+        let models_dir = grain_paths::gauge_user_dir().map(|folder| folder.join("models"));
+        let discovered_geode = discover_local_gmdl(
             "GAUGE_GEODE_GMDL",
             models_dir.as_deref(),
             &[
@@ -797,7 +797,7 @@ impl SettingsView {
                 "geode_nano.gmdl",
             ],
         );
-        let discovered_glint = discover_local_kmdl(
+        let discovered_glint = discover_local_gmdl(
             "GAUGE_GLINT_GMDL",
             models_dir.as_deref(),
             &[
@@ -813,26 +813,26 @@ impl SettingsView {
             .as_ref()
             .map(|settings| settings.local_models().clone())
             .unwrap_or_default();
-        let kmdl_row = |name: &'static str,
+        let gmdl_row = |name: &'static str,
                         override_path: Option<&str>,
-                        discovered: &LocalKmdlDiscovery,
+                        discovered: &LocalGmdlDiscovery,
                         fallback_chip: &'static str,
                         fallback_detail: &'static str| {
             // Runtime precedence: ENV override > generation.json > ~/.gauge/models/ > fallback.
             let (chip, detail) = match discovered {
-                LocalKmdlDiscovery::EnvFound(path) => ("Env Override", home_relative(path)),
-                LocalKmdlDiscovery::EnvMissing(path) => ("Env Missing", home_relative(path)),
-                LocalKmdlDiscovery::DisabledByEnv => {
+                LocalGmdlDiscovery::EnvFound(path) => ("Env Override", home_relative(path)),
+                LocalGmdlDiscovery::EnvMissing(path) => ("Env Missing", home_relative(path)),
+                LocalGmdlDiscovery::DisabledByEnv => {
                     ("ZeroModel", "Disabled by environment variable".to_owned())
                 }
-                LocalKmdlDiscovery::ModelsDirFound(_) | LocalKmdlDiscovery::None => {
+                LocalGmdlDiscovery::ModelsDirFound(_) | LocalGmdlDiscovery::None => {
                     if self.zero_model {
                         ("ZeroModel", "Analytical fallback enabled".to_owned())
                     } else if let Some(custom) = override_path.filter(|p| !p.is_empty()) {
                         let path = Path::new(custom);
                         let chip = if path.is_file() { "Custom" } else { "Missing" };
                         (chip, home_relative(path))
-                    } else if let LocalKmdlDiscovery::ModelsDirFound(path) = discovered {
+                    } else if let LocalGmdlDiscovery::ModelsDirFound(path) = discovered {
                         ("Installed", home_relative(path))
                     } else {
                         (fallback_chip, fallback_detail.to_owned())
@@ -854,14 +854,14 @@ impl SettingsView {
                 .into_any_element()
         };
         let mut local_status: Vec<AnyElement> = vec![
-            kmdl_row(
+            gmdl_row(
                 "GEODE",
                 saved.geode.as_deref(),
                 &discovered_geode,
                 "Embedded",
                 "Built-in GEODE Nano physics accelerator",
             ),
-            kmdl_row(
+            gmdl_row(
                 "GLINT",
                 saved.glint.as_deref(),
                 &discovered_glint,
@@ -1007,7 +1007,7 @@ impl SettingsView {
             )
             .into_any_element()
         });
-        let kmdl_buttons = div()
+        let gmdl_buttons = div()
             .flex()
             .flex_none()
             .gap(px(theme::space::S8))
@@ -1053,7 +1053,7 @@ impl SettingsView {
             row(
                 "Model overrides",
                 Some("Save custom .gmdl paths or return to automatic discovery".into()),
-                Some(kmdl_buttons.into_any_element()),
+                Some(gmdl_buttons.into_any_element()),
                 status.into_iter().collect(),
             ),
             row(
@@ -1184,7 +1184,7 @@ impl SettingsView {
     }
 
     /// Checks the servers typed and writes them to the project's
-    /// `.kerf/mcp.json`; the next request takes them.
+    /// `.gauge/mcp.json`; the next request takes them.
     fn save_servers(&mut self, cx: &mut Context<Self>) {
         let Some(project) = self.session.read(cx).project.clone() else {
             return;
@@ -1199,9 +1199,9 @@ impl SettingsView {
                     session.save_prefs();
                 });
                 let said = if self.session.read(cx).prefs.mcp_enabled {
-                    "Saved the project's .kerf/mcp.json. It applies from the next request"
+                    "Saved the project's .gauge/mcp.json. It applies from the next request"
                 } else {
-                    "Saved the project's .kerf/mcp.json. It applies once External MCP tools is on"
+                    "Saved the project's .gauge/mcp.json. It applies once External MCP tools is on"
                 };
                 (said.into(), false)
             }
@@ -1281,7 +1281,7 @@ impl SettingsView {
         );
         let servers_row = match &project {
             Some(project) => {
-                let file = project.join(".kerf").join("mcp.json");
+                let file = project.join(".gauge").join("mcp.json");
                 let home = grain_state::prefs::home();
                 let imports = cursor_imports(project, home.as_deref());
                 let status = self.servers_status.clone().map(|(said, failed)| {
@@ -1327,7 +1327,7 @@ impl SettingsView {
                 row(
                     "Servers",
                     Some(
-                        "This project's .kerf/mcp.json, then ~/.gauge/mcp.json. They may hold credentials"
+                        "This project's .gauge/mcp.json, then ~/.gauge/mcp.json. They may hold credentials"
                             .into(),
                     ),
                     None,
@@ -1336,7 +1336,7 @@ impl SettingsView {
             }
             None => row(
                 "Servers",
-                Some("A project's .kerf/mcp.json, then ~/.gauge/mcp.json. Open a project to edit its servers here".into()),
+                Some("A project's .gauge/mcp.json, then ~/.gauge/mcp.json. Open a project to edit its servers here".into()),
                 None,
                 Vec::new(),
             ),
@@ -2526,7 +2526,7 @@ pub fn model_summary(model: &ListedModel) -> String {
     }
 }
 
-enum LocalKmdlDiscovery {
+enum LocalGmdlDiscovery {
     EnvFound(PathBuf),
     EnvMissing(PathBuf),
     DisabledByEnv,
@@ -2535,11 +2535,11 @@ enum LocalKmdlDiscovery {
 }
 
 /// Auto-discover an installed local `.gmdl` capsule from `env_var` or `models_dir`.
-fn discover_local_kmdl(
+fn discover_local_gmdl(
     env_var: &str,
     models_dir: Option<&Path>,
     candidates: &[&str],
-) -> LocalKmdlDiscovery {
+) -> LocalGmdlDiscovery {
     if let Some(raw) = std::env::var_os(env_var) {
         let text = raw.to_string_lossy();
         let trimmed = text.trim();
@@ -2549,29 +2549,29 @@ fn discover_local_kmdl(
             || trimmed.eq_ignore_ascii_case("none")
             || trimmed.eq_ignore_ascii_case("false")
         {
-            return LocalKmdlDiscovery::DisabledByEnv;
+            return LocalGmdlDiscovery::DisabledByEnv;
         }
         let path = PathBuf::from(trimmed);
         return if path.is_file() {
-            LocalKmdlDiscovery::EnvFound(path)
+            LocalGmdlDiscovery::EnvFound(path)
         } else {
-            LocalKmdlDiscovery::EnvMissing(path)
+            LocalGmdlDiscovery::EnvMissing(path)
         };
     }
     if let Some(dir) = models_dir {
         for name in candidates {
             let path = dir.join(name);
             if path.is_file() {
-                return LocalKmdlDiscovery::ModelsDirFound(path);
+                return LocalGmdlDiscovery::ModelsDirFound(path);
             }
         }
     }
-    LocalKmdlDiscovery::None
+    LocalGmdlDiscovery::None
 }
 
-/// The project's `.kerf/mcp.json` to edit, and what loading it came to.
+/// The project's `.gauge/mcp.json` to edit, and what loading it came to.
 fn project_servers(project: Option<&Path>) -> (String, Option<(SharedString, bool)>) {
-    let Some(file) = project.map(|project| project.join(".kerf").join("mcp.json")) else {
+    let Some(file) = project.map(|project| project.join(".gauge").join("mcp.json")) else {
         return (NO_SERVERS.to_owned(), None);
     };
     match std::fs::read_to_string(&file) {
@@ -2592,12 +2592,12 @@ fn project_servers(project: Option<&Path>) -> (String, Option<(SharedString, boo
     }
 }
 
-/// Writes `text` as the project's `.kerf/mcp.json`, through a temporary
+/// Writes `text` as the project's `.gauge/mcp.json`, through a temporary
 /// file.
 fn write_project_servers(project: &Path, text: &str) -> Result<(), String> {
-    let folder = project.join(".kerf");
+    let folder = project.join(".gauge");
     std::fs::create_dir_all(&folder)
-        .map_err(|error| format!("Could not make the project's .kerf folder: {error}"))?;
+        .map_err(|error| format!("Could not make the project's .gauge folder: {error}"))?;
     let file = folder.join("mcp.json");
     let temporary = folder.join("mcp.json.tmp");
     std::fs::write(&temporary, text)
@@ -2646,7 +2646,7 @@ pub fn read_failure(shown: &str, error: &std::io::Error) -> String {
 }
 
 /// About's line under GRAIN's name.
-pub const TAGLINE: &str = "A video editor you can talk to.";
+pub const TAGLINE: &str = "4D Studio & Agentic Coding App powered by GAUGE.";
 
 /// Where GRAIN's releases are listed, and what changed in each: the
 /// repository's `/releases` page.
@@ -2657,8 +2657,9 @@ pub fn releases_url(repository: &str) -> String {
 /// Which part of GRAIN a crash report is of, as a person says it.
 pub fn component_name(component: &str) -> &'static str {
     match component {
-        "gauged" => "GRAIN's project service (gauged)",
-        "kerf" => "the kerf command",
+        "gauged" => "GAUGE's project service (gauged)",
+        "gauge" | "kerf" => "the gauge command",
+        "graind" => "GRAIN's workspace service (graind)",
         _ => "the editor",
     }
 }
@@ -2731,9 +2732,9 @@ pub fn validate_mcp_config(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// What another client runs to reach GRAIN's tools on `project`: gauge-mcp
-/// (`GRAIN_MCP_BIN`, beside the editor, else the checkout's build) with
-/// `--dir`, else the editor itself serving them (`--serve-mcp`).
+/// What another client runs to reach GAUGE's tools on `project`: `gauge-mcp`
+/// (`GAUGE_MCP_BIN`, `GRAIN_MCP_BIN`, beside the editor, `~/.gauge/bin`, or `PATH`) with
+/// `--dir`, else GRAIN itself proxying them (`--serve-mcp`).
 pub fn mcp_server_command(project: &Path) -> (String, Vec<String>) {
     let project = project.display().to_string();
     let name = if cfg!(windows) {
@@ -2742,22 +2743,13 @@ pub fn mcp_server_command(project: &Path) -> (String, Vec<String>) {
         "gauge-mcp"
     };
     let exe = std::env::current_exe().ok();
-    let found = std::env::var_os("GRAIN_MCP_BIN")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
+    let found = grain_paths::find_gauge_mcp(None)
         .or_else(|| {
-            let beside = exe
-                .as_ref()
-                .and_then(|exe| exe.parent().map(|folder| folder.join(name)));
-            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
-            let built =
-                ["debug", "release"].map(|profile| root.join("target").join(profile).join(name));
-            beside
-                .into_iter()
-                .chain(built)
-                .find(|path| path.is_file())
-                .map(|path| grain_paths::canonicalize(&path).unwrap_or(path))
-        });
+            std::env::var_os("GRAIN_MCP_BIN")
+                .filter(|path| !path.is_empty())
+                .map(PathBuf::from)
+        })
+        .map(|path| grain_paths::canonicalize(&path).unwrap_or(path));
     match (found, exe) {
         (Some(mcp), _) => (mcp.display().to_string(), vec!["--dir".into(), project]),
         (None, Some(exe)) => (
@@ -2768,12 +2760,12 @@ pub fn mcp_server_command(project: &Path) -> (String, Vec<String>) {
     }
 }
 
-/// GRAIN's MCP server as `client` writes it: JSON `mcpServers` for Cursor
+/// GAUGE's MCP server as `client` writes it: JSON `mcpServers` for Cursor
 /// and Claude, a TOML table for Codex.
 pub fn mcp_server_config(client: McpClient, command: &str, args: &[String]) -> String {
     match client {
         McpClient::Cursor | McpClient::Claude => {
-            let config = json!({"mcpServers": {"kerf": {"command": command, "args": args}}});
+            let config = json!({"mcpServers": {"gauge": {"command": command, "args": args}}});
             serde_json::to_string_pretty(&config).unwrap_or_default()
         }
         McpClient::Codex => {
@@ -2781,7 +2773,7 @@ pub fn mcp_server_config(client: McpClient, command: &str, args: &[String]) -> S
             let quoted = |text: &str| serde_json::to_string(text).unwrap_or_default();
             let args: Vec<String> = args.iter().map(|arg| quoted(arg)).collect();
             format!(
-                "[mcp_servers.kerf]\ncommand = {}\nargs = [{}]",
+                "[mcp_servers.gauge]\ncommand = {}\nargs = [{}]",
                 quoted(command),
                 args.join(", ")
             )

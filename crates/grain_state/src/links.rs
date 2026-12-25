@@ -30,21 +30,35 @@ pub struct Link {
     pub branch: Option<String>,
 }
 
-/// Whether `text` is a gauge:// link at all. Any text may be asked about,
+const LINK_SCHEMES: [&str; 2] = ["gauge://", "grain://"];
+
+fn strip_link_scheme(text: &str) -> Option<&str> {
+    for scheme in LINK_SCHEMES {
+        let len = scheme.len();
+        if text
+            .as_bytes()
+            .get(..len)
+            .is_some_and(|head| head.eq_ignore_ascii_case(scheme.as_bytes()))
+        {
+            return Some(&text[len..]);
+        }
+    }
+    None
+}
+
+/// Whether `text` is a gauge:// or grain:// link at all. Any text may be asked about,
 /// a folder named in any script among them.
 pub fn is_link(text: &str) -> bool {
-    text.as_bytes()
-        .get(..7)
-        .is_some_and(|head| head.eq_ignore_ascii_case(b"gauge://"))
+    strip_link_scheme(text).is_some()
 }
 
 /// Reads a link; the error says why it is not one, in words for a person.
 pub fn parse(text: &str) -> Result<Link, String> {
-    if !is_link(text) {
+    let Some(after_scheme) = strip_link_scheme(text) else {
         return Err("Not a gauge:// link".into());
-    }
+    };
     // A fragment (`#…`, as a browser may add one) says nothing here.
-    let rest = text[7..].split('#').next().unwrap_or_default();
+    let rest = after_scheme.split('#').next().unwrap_or_default();
     let (rest, query) = match rest.split_once('?') {
         Some((rest, query)) => (rest, Some(query)),
         None => (rest, None),
@@ -294,7 +308,7 @@ pub fn inbox_address(
     if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return None;
     }
-    let name = format!("industrial-kerf-links-{id}");
+    let name = format!("grain-links-{id}");
     if let Some(runtime) = runtime.filter(|runtime| runtime.is_dir()) {
         return Some(InboxAddress::Socket(runtime.join(name)));
     }
@@ -331,7 +345,7 @@ fn runtime_folder() -> Option<PathBuf> {
         .ok()
         .or_else(|| std::fs::metadata(crate::prefs::home()?).ok())?
         .uid();
-    let made = std::env::temp_dir().join(format!("industrial-kerf-runtime-{uid}"));
+    let made = std::env::temp_dir().join(format!("grain-runtime-{uid}"));
     if !made.exists()
         && let Err(error) = std::fs::DirBuilder::new().mode(0o700).create(&made)
     {
@@ -608,4 +622,28 @@ fn receive<S: Read + Write + Timeouts>(mut stream: S, token: Option<&str>) -> Op
     let _ = stream.write_all(INBOX_TAKEN);
     let _ = stream.flush();
     Some(links)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_gauge_and_grain_project_links() {
+        assert!(is_link("gauge://demo-cut/rev4"));
+        assert!(is_link("GAUGE://demo-cut/rev4"));
+        assert!(is_link("grain://demo-cut/rev4"));
+        assert!(!is_link("kerf://demo-cut/rev4"));
+        assert!(!is_link("https://example.com"));
+
+        let parsed = parse("gauge://atlas-cut/rev12@00:01:02:03?branch=main#frag").unwrap();
+        assert_eq!(parsed.project, "atlas-cut");
+        assert_eq!(parsed.revision, Some(12));
+        assert_eq!(parsed.timecode.as_deref(), Some("00:01:02:03"));
+        assert_eq!(parsed.branch.as_deref(), Some("main"));
+
+        let grain_parsed = parse("grain://atlas-cut/rev3").unwrap();
+        assert_eq!(grain_parsed.project, "atlas-cut");
+        assert_eq!(grain_parsed.revision, Some(3));
+    }
 }

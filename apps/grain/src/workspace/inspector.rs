@@ -32,7 +32,7 @@ pub const MOST: (f32, f32) = (780.0, 580.0);
 
 const INSPECTOR: &str = "Inspector";
 
-gpui::actions!(kerf, [CloseInspector]);
+gpui::actions!(grain, [CloseInspector]);
 
 fn bind_inspector(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", CloseInspector, Some(INSPECTOR))]);

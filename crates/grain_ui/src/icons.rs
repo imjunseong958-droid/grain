@@ -101,7 +101,7 @@ impl Icon {
             Icon::Dice => "dice",
             Icon::ZoomIn => "zoom-in",
             Icon::ZoomOut => "zoom-out",
-            Icon::GRAIN => "kerf",
+            Icon::GRAIN => "grain",
         }
     }
 

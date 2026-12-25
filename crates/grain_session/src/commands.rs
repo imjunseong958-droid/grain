@@ -1,4 +1,4 @@
-//! Editor actions come from one registry (`kerf-bridge`): each command's
+//! Editor actions come from one registry (`grain_bridge`): each command's
 //! id, label, menu and shortcuts in the chosen keymap. The window binds the
 //! shortcuts to [`RunCommand`] and carries the command out by its id;
 //! engine commands it does not carry out itself resolve to the bridge
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 /// Run the registry's command `id`.
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
-#[action(namespace = kerf, no_json)]
+#[action(namespace = grain, no_json)]
 pub struct RunCommand {
     pub id: SharedString,
 }
@@ -29,12 +29,12 @@ pub const WORKSPACE: &str = "Workspace";
 // window, below whatever is open over it).
 // RevealPicture: something in the conversation asks to be looked at (a
 // timecode, a proposal's Preview): the picture comes in if it is away.
-gpui::actions!(kerf, [Escape, RevealPicture]);
+gpui::actions!(grain, [Escape, RevealPicture]);
 
 /// File ▸ Open Recent: open the project at `path` in place of this window
 /// (the window's own gauged kept). All work's other folders open the same way.
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
-#[action(namespace = kerf, no_json)]
+#[action(namespace = grain, no_json)]
 pub struct OpenRecent {
     pub path: SharedString,
 }
@@ -43,16 +43,16 @@ pub struct OpenRecent {
 // RecentMissing and NoRecent: rows of Open Recent that cannot be chosen (a
 // folder that is gone; "No Recent Projects"). Nothing carries them out, so
 // a menu bar shows them greyed.
-gpui::actions!(kerf, [ClearRecent, RecentMissing, NoRecent]);
+gpui::actions!(grain, [ClearRecent, RecentMissing, NoRecent]);
 
 // Unavailable: a menu bar row of the registry's that cannot run now (see
 // [`MenuStates`]). Nothing carries it out, so the menu bar greys it.
-gpui::actions!(kerf, [Unavailable]);
+gpui::actions!(grain, [Unavailable]);
 
 // The macOS application menu's own rows, as every Mac app has them:
 // HideApp hides GRAIN (⌘H), HideOtherApps the other applications
 // (⌥⌘H), ShowAllApps shows them again ([`keymap::answer_app_menu`]).
-gpui::actions!(kerf, [HideApp, HideOtherApps, ShowAllApps]);
+gpui::actions!(grain, [HideApp, HideOtherApps, ShowAllApps]);
 
 /// How the registry's commands stand in the window in front, for the menu
 /// bar: those that cannot run now (greyed), and the switches that are on
@@ -174,7 +174,7 @@ pub struct Command {
     pub checkable: bool,
 }
 
-/// The registry in `keymap` (`kerf`, `premiere`, `fcp`).
+/// The registry in `keymap` (`gauge`, `premiere`, `fcp`).
 pub fn catalog(keymap: &str) -> Vec<Command> {
     let catalog = grain_bridge::commands_catalog(keymap);
     catalog["commands"]
