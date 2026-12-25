@@ -1,4 +1,4 @@
-//! Files written into a folder that is not wholly Kerf's own: a cache inside a project, which
+//! Files written into a folder that is not wholly GRAIN's own: a cache inside a project, which
 //! comes from anywhere, or one a variable moved. A name there may already be a link, or a
 //! folder on the way may be, and what is written through either lands where it leads.
 
@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn a_link_at_the_name_is_replaced_never_written_through() {
-        let folder = std::env::temp_dir().join(format!("kerf-kept-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("grain-kept-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let kept = folder.join("kept.txt");
         std::fs::write(&kept, b"the person's").unwrap();

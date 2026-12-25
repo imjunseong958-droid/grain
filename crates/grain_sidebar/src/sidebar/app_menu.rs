@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 /// Choose the keymap the editor answers to (the app's menu, View ▸ Keyboard).
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
-#[action(namespace = kerf, no_json)]
+#[action(namespace = grain, no_json)]
 pub struct ChooseKeymap {
     pub keymap: Keymap,
 }

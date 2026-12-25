@@ -63,7 +63,7 @@ pub struct RenderCard {
     pub stopped: bool,
     /// GRAIN builds its cut: the picture is its live preview, and the card
     /// keeps out of the way.
-    pub kerf_building: bool,
+    pub grain_building: bool,
     /// A change reel plays (it renders what it plays) or GRAIN cuts its
     /// first cut: its own strip says so.
     pub reel: bool,
@@ -75,7 +75,7 @@ pub struct RenderCard {
 /// (`StageView::preview_card`): Esc stops the render only then, never
 /// one no card shows; otherwise Esc does what else it would.
 pub fn render_card_shows(card: RenderCard) -> bool {
-    card.rendering && !card.stopped && !card.kerf_building && !card.reel && card.picture_shown
+    card.rendering && !card.stopped && !card.grain_building && !card.reel && card.picture_shown
 }
 
 /// Whether a render stopped here (the render of proposal `stopped`) is

@@ -1,4 +1,4 @@
-//! Where a person's own Grain files are kept: their home folder, `~/.gauge` in it, and Grain's
+//! Where a person's own Grain files are kept: their home folder, `~/.grain` in it, and Grain's
 //! cache and crash folders in the system's own folders for them.
 //!
 //! What looks for one of the person's own files asks here rather than reading `HOME`
@@ -25,7 +25,7 @@ pub fn home() -> Option<PathBuf> {
     home_from(std::env::var_os("HOME"), std::env::var_os("USERPROFILE"))
 }
 
-/// The person's own Grain folder, `~/.gauge`: their settings, models, skills and sessions.
+/// The person's own Grain folder, `~/.grain`: their settings, skills, and sessions.
 pub fn user_dir() -> Option<PathBuf> {
     home().map(|home| home.join(".grain"))
 }
@@ -169,7 +169,7 @@ pub fn binary_name(name: &str) -> String {
 
 /// Where the `gauged` runtime daemon executable is, tried in order:
 /// 1. `explicit` (when given and non-empty),
-/// 2. `KERFD_BIN` or `KERF_RUNTIME_BIN` (ignoring empty values),
+/// 2. `GAUGED_BIN` or `GAUGE_RUNTIME_BIN` (ignoring empty values),
 /// 3. beside the running executable,
 /// 4. the checkout's `target/{debug,release}` build (before `PATH` when the current executable
 ///    lives in the checkout, and after `PATH` otherwise),
@@ -202,7 +202,7 @@ fn find_gauged_with(
     if let Some(path) = explicit.filter(|path| !path.as_os_str().is_empty()) {
         return Some(path.to_path_buf());
     }
-    for name in ["GAUGED_BIN", "KERF_RUNTIME_BIN"] {
+    for name in ["GAUGED_BIN", "GAUGE_RUNTIME_BIN"] {
         if let Some(value) = var(name).filter(|value| !value.is_empty()) {
             return Some(PathBuf::from(value));
         }
@@ -327,10 +327,10 @@ mod tests {
             Some(PathBuf::from("/custom/gauged"))
         );
 
-        // Empty KERFD_BIN falls through to KERF_RUNTIME_BIN.
+        // Empty GAUGED_BIN falls through to GAUGE_RUNTIME_BIN.
         let env_fallback = |key: &str| match key {
             "GAUGED_BIN" => Some(OsString::new()),
-            "KERF_RUNTIME_BIN" => Some(OsString::from("/runtime/gauged")),
+            "GAUGE_RUNTIME_BIN" => Some(OsString::from("/runtime/gauged")),
             _ => None,
         };
         assert_eq!(

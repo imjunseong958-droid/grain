@@ -59,7 +59,7 @@ pub enum CheckOutcome {
     },
 }
 
-/// Which Linux distribution package format matches a `/opt/industrial-grain` system install.
+/// Which Linux distribution package format matches a `/opt/grain` system install.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinuxPackageFormat {
     Deb,
@@ -78,7 +78,7 @@ pub enum InstallKind {
     MacOsBundle { app_bundle: PathBuf, writable: bool },
     /// Unpacked Linux portable `tar.xz` folder (`<dir>/bin/grain`, `<dir>/lib`).
     LinuxPortable { dir: PathBuf },
-    /// System-installed Linux `.deb` or `.rpm` package under `/opt/industrial-grain`.
+    /// System-installed Linux `.deb` or `.rpm` package under `/opt/grain`.
     LinuxSystemPackage {
         dir: PathBuf,
         format: LinuxPackageFormat,
@@ -191,10 +191,7 @@ fn check_endpoint_with_policy(
     let mut request = agent
         .get(endpoint)
         .header("Accept", "application/vnd.github+json")
-        .header(
-            "User-Agent",
-            concat!("industrial-grain/", env!("CARGO_PKG_VERSION")),
-        );
+        .header("User-Agent", concat!("grain/", env!("CARGO_PKG_VERSION")));
     if let Some(etag) = etag.filter(|etag| !etag.trim().is_empty()) {
         request = request.header("If-None-Match", etag);
     }
@@ -381,7 +378,7 @@ fn detect_linux_system_format() -> Option<LinuxPackageFormat> {
             reason = "short-lived dpkg-query probe waited on immediately"
         )]
         let has_deb = Command::new("dpkg-query")
-            .args(["-W", "-f=${Status}", "industrial-grain"])
+            .args(["-W", "-f=${Status}", "grain"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .output()
@@ -399,7 +396,7 @@ fn detect_linux_system_format() -> Option<LinuxPackageFormat> {
             reason = "short-lived rpm probe waited on immediately"
         )]
         let has_rpm = Command::new("rpm")
-            .args(["-q", "industrial-grain"])
+            .args(["-q", "grain"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -499,8 +496,8 @@ fn detect_install_kind_for(exe: &Path, os: TargetOs, probe: &dyn FsProbe) -> Ins
             {
                 return InstallKind::Development;
             }
-            // Only `/opt/industrial-grain` is managed by our `.deb` / `.rpm` packages.
-            if root_dir == Path::new("/opt/industrial-grain") {
+            // Only `/opt/grain` is managed by our `.deb` / `.rpm` packages.
+            if root_dir == Path::new("/opt/grain") {
                 return match probe.linux_system_format() {
                     Some(format) => InstallKind::LinuxSystemPackage {
                         dir: root_dir.to_path_buf(),
@@ -691,10 +688,7 @@ fn download_and_verify_with_url_policy(
     let agent = download_agent(allow_loopback);
     let mut sha_response = agent
         .get(&picked.sha256.download_url)
-        .header(
-            "User-Agent",
-            concat!("industrial-grain/", env!("CARGO_PKG_VERSION")),
-        )
+        .header("User-Agent", concat!("grain/", env!("CARGO_PKG_VERSION")))
         .call()
         .map_err(|error| format!("could not download checksum: {error}"))?;
     let sha_status = sha_response.status().as_u16();
@@ -738,10 +732,7 @@ fn download_and_verify_with_url_policy(
 
     let mut response = agent
         .get(&picked.package.download_url)
-        .header(
-            "User-Agent",
-            concat!("industrial-grain/", env!("CARGO_PKG_VERSION")),
-        )
+        .header("User-Agent", concat!("grain/", env!("CARGO_PKG_VERSION")))
         .call()
         .map_err(|error| format!("could not download update: {error}"))?;
     let status = response.status().as_u16();
@@ -1023,10 +1014,10 @@ fn extract_windows_zip(archive: &Path, into: &Path) -> Result<(), String> {
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            "Expand-Archive -LiteralPath $env:KERF_ZIP_SRC -DestinationPath $env:KERF_ZIP_DST -Force",
+            "Expand-Archive -LiteralPath $env:GRAIN_ZIP_SRC -DestinationPath $env:GRAIN_ZIP_DST -Force",
         ])
-        .env("KERF_ZIP_SRC", archive)
-        .env("KERF_ZIP_DST", into)
+        .env("GRAIN_ZIP_SRC", archive)
+        .env("GRAIN_ZIP_DST", into)
         .output()
         .map_err(|error| format!("could not unpack Windows zip: {error}"))?;
     if !output.status.success() {
@@ -1090,7 +1081,7 @@ fn find_windows_portable_root(unpacked_dir: &Path) -> Result<PathBuf, String> {
 }
 
 /// POSIX shell helper: waits for the old editor PID to exit (aborting if it never exits), stops
-/// any lingering `graind` whose executable starts with `$KERFD`, stages onto the target's
+/// any lingering `graind` whose executable starts with `$GRAIND`, stages onto the target's
 /// filesystem so the final swap is an atomic rename (with rollback on failure), relaunches the new
 /// editor, and cleans up.
 const UNIX_SWAP_SCRIPT: &str = r#"#!/bin/sh
@@ -1098,14 +1089,14 @@ set -u
 PID="$1"
 TARGET="$2"
 STAGED="$3"
-KERFD="$4"
+GRAIND="$4"
 MODE="$5"
 PROJECT="$6"
 STAGE_ROOT="$7"
 
 PARENT="$(dirname "$TARGET")"
-BACKUP="$PARENT/.industrial-grain-update-backup-$PID"
-LOCAL_STAGED="$PARENT/.industrial-grain-update-new-$PID"
+BACKUP="$PARENT/.grain-update-backup-$PID"
+LOCAL_STAGED="$PARENT/.grain-update-new-$PID"
 
 # Wait up to 30 seconds for the editor process to exit cleanly.
 i=0
@@ -1123,10 +1114,10 @@ if kill -0 "$PID" 2>/dev/null; then
     exit 1
 fi
 
-# Stop any graind process whose argv[0] matches $KERFD exactly (never matching this shell).
-if [ -n "$KERFD" ]; then
-    KPIDS="$(KERFD_BIN="$KERFD" ps -eo pid=,args= 2>/dev/null | awk '
-        BEGIN { bin = ENVIRON["KERFD_BIN"]; len = length(bin) }
+# Stop any graind process whose argv[0] matches $GRAIND exactly (never matching this shell).
+if [ -n "$GRAIND" ]; then
+    KPIDS="$(GRAIND_BIN="$GRAIND" ps -eo pid=,args= 2>/dev/null | awk '
+        BEGIN { bin = ENVIRON["GRAIND_BIN"]; len = length(bin) }
         {
             sub(/^[[:space:]]+/, "")
             sp = index($0, " ")
@@ -1187,13 +1178,13 @@ rm -rf "$BACKUP" "$STAGE_ROOT"
 "#;
 
 /// POSIX helper spawned after `pkexec apt-get/dnf install` finishes: waits for the old editor to
-/// exit cleanly, stops the old `graind`, and launches the newly installed `/opt/industrial-grain`
+/// exit cleanly, stops the old `graind`, and launches the newly installed `/opt/grain`
 /// editor so the link inbox socket and daemon hand off cleanly.
 const LINUX_SYSTEM_RELAUNCH_SCRIPT: &str = r#"#!/bin/sh
 set -u
 PID="$1"
 EDITOR_BIN="$2"
-KERFD="$3"
+GRAIND="$3"
 PROJECT="$4"
 STAGE_ROOT="$5"
 
@@ -1211,9 +1202,9 @@ if kill -0 "$PID" 2>/dev/null; then
     exit 1
 fi
 
-if [ -n "$KERFD" ]; then
-    KPIDS="$(KERFD_BIN="$KERFD" ps -eo pid=,args= 2>/dev/null | awk '
-        BEGIN { bin = ENVIRON["KERFD_BIN"]; len = length(bin) }
+if [ -n "$GRAIND" ]; then
+    KPIDS="$(GRAIND_BIN="$GRAIND" ps -eo pid=,args= 2>/dev/null | awk '
+        BEGIN { bin = ENVIRON["GRAIND_BIN"]; len = length(bin) }
         {
             sub(/^[[:space:]]+/, "")
             sp = index($0, " ")
@@ -1360,8 +1351,8 @@ Get-Process -ErrorAction SilentlyContinue | Where-Object {
 Start-Sleep -Milliseconds 250
 
 $parent = Split-Path -Parent $TargetDir
-$backup = Join-Path $parent ".industrial-grain-update-backup-$EditorPid"
-$localStaged = Join-Path $parent ".industrial-grain-update-new-$EditorPid"
+$backup = Join-Path $parent ".grain-update-backup-$EditorPid"
+$localStaged = Join-Path $parent ".grain-update-new-$EditorPid"
 if (Test-Path $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
 if (Test-Path $localStaged) { Remove-Item -LiteralPath $localStaged -Recurse -Force }
 
@@ -1667,10 +1658,7 @@ mod tests {
             "x64",
         )
         .unwrap();
-        assert_eq!(
-            win_inst.package.name,
-            "GRAIN-0.2.0-windows-x64-setup.exe"
-        );
+        assert_eq!(win_inst.package.name, "GRAIN-0.2.0-windows-x64-setup.exe");
         assert_eq!(
             win_inst.sha256.name,
             "GRAIN-0.2.0-windows-x64-setup.exe.sha256"
@@ -1685,10 +1673,7 @@ mod tests {
             "arm64",
         )
         .unwrap();
-        assert_eq!(
-            mac_arm.package.name,
-            "GRAIN-0.2.0-macos-arm64.zip"
-        );
+        assert_eq!(mac_arm.package.name, "GRAIN-0.2.0-macos-arm64.zip");
 
         let mac_intel = pick_asset_for(
             &found.assets,
@@ -1699,10 +1684,7 @@ mod tests {
             "x86_64",
         )
         .unwrap();
-        assert_eq!(
-            mac_intel.package.name,
-            "GRAIN-0.2.0-macos-x86_64.zip"
-        );
+        assert_eq!(mac_intel.package.name, "GRAIN-0.2.0-macos-x86_64.zip");
 
         let linux_portable = pick_asset_for(
             &found.assets,
@@ -1712,24 +1694,18 @@ mod tests {
             "x64",
         )
         .unwrap();
-        assert_eq!(
-            linux_portable.package.name,
-            "GRAIN-0.2.0-linux-x64.tar.xz"
-        );
+        assert_eq!(linux_portable.package.name, "GRAIN-0.2.0-linux-x64.tar.xz");
 
         let linux_deb = pick_asset_for(
             &found.assets,
             &InstallKind::LinuxSystemPackage {
-                dir: PathBuf::from("/opt/industrial-grain"),
+                dir: PathBuf::from("/opt/grain"),
                 format: LinuxPackageFormat::Deb,
             },
             "x64",
         )
         .unwrap();
-        assert_eq!(
-            linux_deb.package.name,
-            "GRAIN-0.2.0-linux-x64.deb"
-        );
+        assert_eq!(linux_deb.package.name, "GRAIN-0.2.0-linux-x64.deb");
 
         assert!(pick_asset_for(&found.assets, &InstallKind::Development, "x64").is_none());
     }
@@ -1806,7 +1782,7 @@ mod tests {
             }
         );
 
-        // Non-writable portable install outside /opt/industrial-grain must NOT become LinuxSystemPackage.
+        // Non-writable portable install outside /opt/grain must NOT become LinuxSystemPackage.
         let readonly_portable_probe = FakeProbe {
             files: HashSet::new(),
             dirs: HashSet::from([PathBuf::from("/usr/local/grain/lib")]),
@@ -1824,18 +1800,18 @@ mod tests {
 
         let linux_sys_probe = FakeProbe {
             files: HashSet::new(),
-            dirs: HashSet::from([PathBuf::from("/opt/industrial-grain/lib")]),
+            dirs: HashSet::from([PathBuf::from("/opt/grain/lib")]),
             writable: HashSet::new(),
             linux_format: Some(LinuxPackageFormat::Rpm),
         };
         assert_eq!(
             detect_install_kind_for(
-                Path::new("/opt/industrial-grain/bin/grain"),
+                Path::new("/opt/grain/bin/grain"),
                 TargetOs::Linux,
                 &linux_sys_probe
             ),
             InstallKind::LinuxSystemPackage {
-                dir: PathBuf::from("/opt/industrial-grain"),
+                dir: PathBuf::from("/opt/grain"),
                 format: LinuxPackageFormat::Rpm,
             }
         );
@@ -1845,10 +1821,7 @@ mod tests {
     fn parses_sha256_formats_and_rejects_bad_ones() {
         let valid = "7157177b8a6cb2174c1650ba8c71b363f2c78cba5330f88c4c02cf5b2b880646";
         assert_eq!(
-            parse_sha256(&format!(
-                "{}  GRAIN-0.2.0.tar.xz\n",
-                valid.to_uppercase()
-            )),
+            parse_sha256(&format!("{}  GRAIN-0.2.0.tar.xz\n", valid.to_uppercase())),
             Some(valid.to_owned())
         );
         assert_eq!(parse_sha256("not-a-hash  file"), None);
@@ -2122,7 +2095,7 @@ mod tests {
         // Wait briefly for trailing rm -rf cleanup in helper.
         for _ in 0..20 {
             if !scratch
-                .join(format!(".industrial-grain-update-backup-{fake_pid}"))
+                .join(format!(".grain-update-backup-{fake_pid}"))
                 .exists()
             {
                 break;
@@ -2130,7 +2103,7 @@ mod tests {
             thread::sleep(Duration::from_millis(50));
         }
         assert!(!scratch
-            .join(format!(".industrial-grain-update-backup-{fake_pid}"))
+            .join(format!(".grain-update-backup-{fake_pid}"))
             .exists());
         let _ = fs::remove_dir_all(&scratch);
     }

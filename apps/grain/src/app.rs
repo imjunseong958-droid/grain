@@ -75,7 +75,7 @@ fn opening(titlebar: TitlebarOptions, place: Option<WindowBounds>, cx: &mut App)
     WindowOptions {
         window_bounds: Some(window_place(place, asked, screen)),
         titlebar: Some(titlebar),
-        app_id: Some("industrial-kerf".into()),
+        app_id: Some("grain".into()),
         window_min_size: Some(size(px(least_width), px(least_height))),
         ..Default::default()
     }
@@ -1471,10 +1471,10 @@ pub fn install_prompts(cx: &mut App) {
     if cfg!(target_os = "macos") {
         return;
     }
-    cx.set_prompt_builder(kerf_prompt);
+    cx.set_prompt_builder(grain_prompt);
 }
 
-fn kerf_prompt(
+fn grain_prompt(
     level: PromptLevel,
     message: &str,
     detail: Option<&str>,

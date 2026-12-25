@@ -122,7 +122,7 @@ impl StageView {
             rendering: preview.rendering(),
             stopped: self.stopped.as_deref()
                 == Some(preview.proposal.as_deref().unwrap_or_default()),
-            kerf_building: state.work.busy() && state.snapshot.proposal_timeline.is_some(),
+            grain_building: state.work.busy() && state.snapshot.proposal_timeline.is_some(),
             reel: session.reel().is_some() || session.cutting(),
             picture_shown: true,
         })

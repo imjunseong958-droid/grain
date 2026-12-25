@@ -1,5 +1,5 @@
 //! Another folder's conversations, read from where its project keeps them
-//! as the bridge writes them (`.kerf/conversations/<id>.json`), with no
+//! as the bridge writes them (`.gauge/conversations/<id>.json`), with no
 //! bridge of its own asked; a long conversation's turns are only counted.
 
 use grain_state::model::ConversationSummary;
@@ -7,8 +7,8 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Where a project folder keeps its conversations, as the bridge keeps
-/// them (`.kerf/conversations/<id>.json`).
-pub const CONVERSATIONS: &str = ".kerf/conversations";
+/// them (`.gauge/conversations/<id>.json`).
+pub const CONVERSATIONS: &str = ".gauge/conversations";
 
 /// Another folder's conversations, read from where its project keeps them
 /// as the bridge lists them (no bridge of its own is asked): the latest

@@ -7,7 +7,7 @@
 //! only when two media would read alike ("Beach Day.mov", "Beach Day.mp4"),
 //! and the whole file name, hash and all, when even those do. A shot made
 //! from a recipe file goes by its recipe's name ("boat" for
-//! `shots/boat@2.kerfrecipe`), and one made by steps in the document by its
+//! `shots/boat@2.gaugerecipe`), and one made by steps in the document by its
 //! id, as its graph names it: its file is only its take ("001.mp4").
 
 use crate::model::Source;
@@ -63,7 +63,7 @@ pub fn without_content_hash(stem: &str) -> &str {
 }
 
 /// The shot a recipe file makes: its file's stem, without the version a
-/// recipe's next one is kept under ("open@2.kerfrecipe" is still "open").
+/// recipe's next one is kept under ("open@2.gaugerecipe" is still "open").
 pub fn recipe_shot_name(recipe: &str) -> &str {
     let stem = stem(file_name(recipe));
     if let Some(at) = stem.rfind('@') {

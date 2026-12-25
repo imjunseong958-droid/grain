@@ -746,7 +746,7 @@ impl Session {
                 }
                 Change::Playback => self.follow_playing(was_playing),
                 Change::ViewerReset => self.viewer_reset(window, cx),
-                Change::Work if matches!(*event, Event::AgentFocus { .. }) => self.follow_kerf(),
+                Change::Work if matches!(*event, Event::AgentFocus { .. }) => self.follow_grain(),
                 Change::Clock => {
                     // Going round the loop, or on through a change reel,
                     // changes more than the playhead.
@@ -1493,7 +1493,7 @@ impl Session {
     /// time it names, else the start
     /// of the first clip it names (in the program, else in the cut it
     /// proposes).
-    fn follow_kerf(&mut self) {
+    fn follow_grain(&mut self) {
         let at = self.state.agent_focus.first().copied().or_else(|| {
             let clip = self.state.agent_clips.first()?;
             let start =
@@ -2935,7 +2935,7 @@ pub fn discover_gauged() -> PathBuf {
     grain_paths::find_gauged_or_default(None)
 }
 
-/// The gauged the editor was started with (its argument, or `KERFD_BIN`).
+/// The gauged the editor was started with (its argument, or `GAUGED_BIN`).
 struct StartedGRAINd(PathBuf);
 
 impl Global for StartedGRAINd {}

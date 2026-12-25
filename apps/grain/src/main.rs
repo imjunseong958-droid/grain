@@ -1,6 +1,6 @@
 //! `grain [project] [gauged]`: GRAIN's editor.
 //!
-//! The project may also come as `GRAIN_PROJECT_DIR` and gauged as `KERFD_BIN`.
+//! The project may also come as `GRAIN_PROJECT_DIR` and gauged as `GAUGED_BIN`.
 //! Without a project the editor opens on the one last worked on, else on a
 //! new untitled one it makes itself: either way on the conversation, never
 //! on a question. `--serve-mcp --dir <project>` serves the project's MCP
@@ -123,8 +123,9 @@ fn arguments(raw: &[String]) -> Result<Arguments, String> {
             .map(PathBuf::from)
     });
     let gauged = positional.next().or_else(|| {
-        std::env::var_os("KERFD_BIN")
+        std::env::var_os("GAUGED_BIN")
             .filter(|bin| !bin.is_empty())
+            .or_else(|| std::env::var_os("KERFD_BIN").filter(|bin| !bin.is_empty()))
             .map(PathBuf::from)
     });
     Ok(Arguments {

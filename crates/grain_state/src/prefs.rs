@@ -255,7 +255,7 @@ impl Keymap {
     /// The name the command registry catalog takes.
     pub fn wire(self) -> &'static str {
         match self {
-            Keymap::GRAIN => "kerf",
+            Keymap::GRAIN => "gauge",
             Keymap::Premiere => "premiere",
             Keymap::FinalCut => "fcp",
         }
@@ -279,7 +279,7 @@ pub struct Prefs {
     pub openai_api_mode: ApiMode,
     pub permissions: Permissions,
     pub mcp_enabled: bool,
-    /// Counts the saves of the project's `.kerf/mcp.json` from Settings, so
+    /// Counts the saves of the project's `.gauge/mcp.json` from Settings, so
     /// the next request takes the servers as saved.
     pub mcp_config_version: u64,
     /// The interface's face ([`Face::INTERFACE`]; a `Serif` an older GRAIN

@@ -39,7 +39,7 @@ pub fn renamed(old: &str, typed: &str) -> Option<String> {
 /// for a last answer that failed; none while it rests.
 fn row_dot(state: RowState) -> Option<Rgba> {
     match state {
-        RowState::Working => Some(theme::activity::kerf()),
+        RowState::Working => Some(theme::activity::grain()),
         RowState::Review | RowState::Done => Some(theme::accent_ink()),
         RowState::Failed => Some(theme::neg()),
         RowState::Idle => None,

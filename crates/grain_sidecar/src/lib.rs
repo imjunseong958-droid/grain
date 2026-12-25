@@ -860,7 +860,7 @@ mod windows_tests {
         OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
     };
 
-    const PINGER_ENV: &str = "KERF_SIDECAR_TEST_PINGER";
+    const PINGER_ENV: &str = "GRAIN_SIDECAR_TEST_PINGER";
     const PINGER_PREFIX: &str = "grain-pinger ";
 
     /// Start this test binary as a sidecar, which starts `ping` waiting half a
