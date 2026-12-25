@@ -276,7 +276,7 @@ pub enum Command {
     /// for the active project sequence and emit [`Event::Interactions`].
     Interactions,
     /// Apply typed [`grain_protocol::EditOp`]s atomically on `revision` (e.g. Track Solo/FX,
-    /// Track/Bus Aux Sends, Sequence Tempo/TimeWarp) and publish the resulting `state`.
+    /// observer TimeWarp) and publish the resulting `state`.
     ApplyOps {
         ops: Vec<grain_protocol::EditOp>,
         revision: u64,

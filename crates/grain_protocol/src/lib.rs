@@ -24,8 +24,8 @@ pub const FORMER_TOOL_NAMES: &[&str] = &[
 pub use author::{Author, AuthorKind};
 pub use canonical::{canonical_json, canonicalize_json, to_canonical_json_string};
 pub use edit::{
-    EditKey, EditOp, EditParam, EditTempo, EditWarp, EditWarpKnot, GeneratorSpec, MaskOutline,
-    RateSpec, SpeedKeySpec, TrimSide,
+    EditKey, EditOp, EditParam, EditWarp, EditWarpKnot, GeneratorSpec, MaskOutline, RateSpec,
+    SpeedKeySpec, TrimSide,
 };
 pub use error::{ErrorCode, RuntimeError};
 pub use math::Interp;
@@ -39,10 +39,9 @@ pub use state::{
 };
 pub use status::{ProjectionStatus, ProposalStatus, RenderCodec, RenderQuality, RenderStatus};
 pub use view::{
-    TimelineView, ViewBus, ViewClip, ViewEffect, ViewKey, ViewMarker, ViewMask, ViewOutline,
-    ViewOutlineKey, ViewParam, ViewParamDef, ViewSend, ViewSequence, ViewSource, ViewSpeedKey,
-    ViewTake, ViewTempo, ViewTempoPoint, ViewTrack, ViewTrackKind, ViewTransition, ViewWarp,
-    ViewWarpKnot,
+    TimelineView, ViewClip, ViewEffect, ViewKey, ViewMarker, ViewMask, ViewOutline, ViewOutlineKey,
+    ViewParam, ViewParamDef, ViewSequence, ViewSource, ViewSpeedKey, ViewTake, ViewTrack,
+    ViewTrackKind, ViewTransition, ViewWarp, ViewWarpKnot,
 };
 pub use wire_types::{
     AttrColumnSummary, AttrType, AttrValue, CreatedProject, Focus, FocusScope, GenerationSettings,

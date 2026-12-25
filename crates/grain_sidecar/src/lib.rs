@@ -1,5 +1,5 @@
 //! Programs run beside Grain as sidecars, under supervision: FFmpeg, whisper, a model's
-//! adapter, Claude Code, the OpenTimelineIO bridge.
+//! adapter, Claude Code.
 //!
 //! On Unix each sidecar runs in a process group of its own, so stopping it ends whatever it
 //! started too. That also keeps a terminal's Ctrl-C from reaching it, which
