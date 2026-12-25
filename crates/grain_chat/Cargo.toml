@@ -1,0 +1,23 @@
+[package]
+name = "grain_chat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GRAIN agent chat, proposals, and conversation drawer"
+
+[lib]
+path = "src/grain_chat.rs"
+test = false
+
+[dependencies]
+grain_bridge = { path = "../grain_bridge" }
+grain_session = { path = "../grain_session" }
+grain_sidebar = { path = "../grain_sidebar" }
+grain_state = { path = "../grain_state" }
+grain_ui = { path = "../grain_ui" }
+gpui.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

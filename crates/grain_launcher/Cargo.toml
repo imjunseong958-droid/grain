@@ -1,0 +1,25 @@
+[package]
+name = "grain_launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GRAIN project launcher, settings, local GAUGE .gmdl models, and export"
+
+[lib]
+path = "src/grain_launcher.rs"
+test = false
+
+[dependencies]
+grain_bridge = { path = "../grain_bridge" }
+grain_paths = { path = "../grain_paths" }
+grain_protocol = { path = "../grain_protocol" }
+grain_session = { path = "../grain_session" }
+grain_state = { path = "../grain_state" }
+grain_ui = { path = "../grain_ui" }
+gpui.workspace = true
+log.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

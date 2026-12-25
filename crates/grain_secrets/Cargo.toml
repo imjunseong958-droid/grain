@@ -1,0 +1,13 @@
+[package]
+name = "grain_secrets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OS keychain storage for GRAIN API keys and tokens"
+
+[dependencies]
+keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
+
+[lints]
+workspace = true

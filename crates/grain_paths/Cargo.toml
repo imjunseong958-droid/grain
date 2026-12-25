@@ -1,0 +1,10 @@
+[package]
+name = "grain_paths"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Cross-platform home, ~/.grain, ~/.gauge, cache, crash, and engine binary discovery for GRAIN"
+
+[lints]
+workspace = true

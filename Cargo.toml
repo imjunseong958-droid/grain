@@ -1,0 +1,89 @@
+[workspace]
+members = [
+    # Pure platform & wire crates (ZERO physics / compositor / FFmpeg dependencies)
+    "crates/grain_paths",
+    "crates/grain_secrets",
+    "crates/grain_sidecar",
+    "crates/grain_cloud",
+    "crates/grain_protocol",
+    "crates/grain_bridge",
+    "crates/grain_code",
+    # GPUI Desktop Studio & Coding App regions (Zed-inspired modular workspace)
+    "crates/grain_state",
+    "crates/grain_ui",
+    "crates/grain_session",
+    "crates/grain_stage",
+    "crates/grain_sidebar",
+    "crates/grain_chat",
+    "crates/grain_launcher",
+    # Shipped GRAIN applications (Desktop Studio + Coding App, CLI, Daemon, MCP)
+    "apps/grain",
+    "apps/grain-cli",
+    "apps/graind",
+    "apps/grain-mcp",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.9"
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+async-channel = "2"
+clap = "4"
+embed-resource = "3"
+env_logger = "0.11"
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
+hex = "0.4"
+idna = "1"
+image = { version = "0.25", default-features = false }
+jiff = { version = "1", default-features = false }
+libc = "0.2"
+log = "0.4"
+mimalloc = { version = "0.1", default-features = false }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false }
+objc2-foundation = { version = "0.3", default-features = false }
+proptest = "1"
+raw-window-handle = "0.6"
+serde = "1"
+serde_json = "1"
+sha2 = "0.11"
+signal-hook = "0.4"
+tempfile = "3"
+toml = "1"
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+ureq = "3"
+windows-sys = "0.101"
+x11rb = "0.13"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 0
+debug = 1
+incremental = true
+
+[profile.dev.build-override]
+debug = 0
+
+[profile.dev.package."*"]
+debug = 0
