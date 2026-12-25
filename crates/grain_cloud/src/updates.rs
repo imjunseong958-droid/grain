@@ -570,7 +570,7 @@ pub fn pick_asset_for(
     let package = assets
         .iter()
         .find(|asset| {
-            asset.name.starts_with("Industrial-Grain-")
+            asset.name.starts_with("GRAIN-")
                 && !asset.name.contains("-source.")
                 && asset.name.ends_with(&suffix)
         })?
@@ -1639,19 +1639,19 @@ mod tests {
                 "draft": false,
                 "html_url": "https://github.com/imjunseong958-droid/grain/releases/tag/v0.2.0",
                 "assets": [
-                    { "name": "Industrial-Grain-0.2.0-windows-x64-setup.exe", "browser_download_url": "https://example.com/setup.exe", "size": 100 },
-                    { "name": "Industrial-Grain-0.2.0-windows-x64-setup.exe.sha256", "browser_download_url": "https://example.com/setup.exe.sha256", "size": 90 },
-                    { "name": "Industrial-Grain-0.2.0-windows-x64.zip", "browser_download_url": "https://example.com/win.zip", "size": 120 },
-                    { "name": "Industrial-Grain-0.2.0-windows-x64.zip.sha256", "browser_download_url": "https://example.com/win.zip.sha256", "size": 90 },
-                    { "name": "Industrial-Grain-0.2.0-macos-arm64.zip", "browser_download_url": "https://example.com/mac-arm.zip", "size": 80 },
-                    { "name": "Industrial-Grain-0.2.0-macos-arm64.zip.sha256", "browser_download_url": "https://example.com/mac-arm.zip.sha256", "size": 90 },
-                    { "name": "Industrial-Grain-0.2.0-macos-x86_64.zip", "browser_download_url": "https://example.com/mac-x86.zip", "size": 80 },
-                    { "name": "Industrial-Grain-0.2.0-macos-x86_64.zip.sha256", "browser_download_url": "https://example.com/mac-x86.zip.sha256", "size": 90 },
-                    { "name": "Industrial-Grain-0.2.0-linux-x64.tar.xz", "browser_download_url": "https://example.com/lin.tar.xz", "size": 95 },
-                    { "name": "Industrial-Grain-0.2.0-linux-x64.tar.xz.sha256", "browser_download_url": "https://example.com/lin.tar.xz.sha256", "size": 90 },
-                    { "name": "Industrial-Grain-0.2.0-linux-x64.deb", "browser_download_url": "https://example.com/lin.deb", "size": 96 },
-                    { "name": "Industrial-Grain-0.2.0-linux-x64.deb.sha256", "browser_download_url": "https://example.com/lin.deb.sha256", "size": 90 },
-                    { "name": "Industrial-Grain-0.2.0-linux-x64-source.tar.part-00", "browser_download_url": "https://example.com/src.tar", "size": 999 }
+                    { "name": "GRAIN-0.2.0-windows-x64-setup.exe", "browser_download_url": "https://example.com/setup.exe", "size": 100 },
+                    { "name": "GRAIN-0.2.0-windows-x64-setup.exe.sha256", "browser_download_url": "https://example.com/setup.exe.sha256", "size": 90 },
+                    { "name": "GRAIN-0.2.0-windows-x64.zip", "browser_download_url": "https://example.com/win.zip", "size": 120 },
+                    { "name": "GRAIN-0.2.0-windows-x64.zip.sha256", "browser_download_url": "https://example.com/win.zip.sha256", "size": 90 },
+                    { "name": "GRAIN-0.2.0-macos-arm64.zip", "browser_download_url": "https://example.com/mac-arm.zip", "size": 80 },
+                    { "name": "GRAIN-0.2.0-macos-arm64.zip.sha256", "browser_download_url": "https://example.com/mac-arm.zip.sha256", "size": 90 },
+                    { "name": "GRAIN-0.2.0-macos-x86_64.zip", "browser_download_url": "https://example.com/mac-x86.zip", "size": 80 },
+                    { "name": "GRAIN-0.2.0-macos-x86_64.zip.sha256", "browser_download_url": "https://example.com/mac-x86.zip.sha256", "size": 90 },
+                    { "name": "GRAIN-0.2.0-linux-x64.tar.xz", "browser_download_url": "https://example.com/lin.tar.xz", "size": 95 },
+                    { "name": "GRAIN-0.2.0-linux-x64.tar.xz.sha256", "browser_download_url": "https://example.com/lin.tar.xz.sha256", "size": 90 },
+                    { "name": "GRAIN-0.2.0-linux-x64.deb", "browser_download_url": "https://example.com/lin.deb", "size": 96 },
+                    { "name": "GRAIN-0.2.0-linux-x64.deb.sha256", "browser_download_url": "https://example.com/lin.deb.sha256", "size": 90 },
+                    { "name": "GRAIN-0.2.0-linux-x64-source.tar.part-00", "browser_download_url": "https://example.com/src.tar", "size": 999 }
                 ]
             }
         ]);
@@ -1669,11 +1669,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             win_inst.package.name,
-            "Industrial-Grain-0.2.0-windows-x64-setup.exe"
+            "GRAIN-0.2.0-windows-x64-setup.exe"
         );
         assert_eq!(
             win_inst.sha256.name,
-            "Industrial-Grain-0.2.0-windows-x64-setup.exe.sha256"
+            "GRAIN-0.2.0-windows-x64-setup.exe.sha256"
         );
 
         let mac_arm = pick_asset_for(
@@ -1687,7 +1687,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             mac_arm.package.name,
-            "Industrial-Grain-0.2.0-macos-arm64.zip"
+            "GRAIN-0.2.0-macos-arm64.zip"
         );
 
         let mac_intel = pick_asset_for(
@@ -1701,20 +1701,20 @@ mod tests {
         .unwrap();
         assert_eq!(
             mac_intel.package.name,
-            "Industrial-Grain-0.2.0-macos-x86_64.zip"
+            "GRAIN-0.2.0-macos-x86_64.zip"
         );
 
         let linux_portable = pick_asset_for(
             &found.assets,
             &InstallKind::LinuxPortable {
-                dir: PathBuf::from("/home/me/Industrial-Grain"),
+                dir: PathBuf::from("/home/me/GRAIN"),
             },
             "x64",
         )
         .unwrap();
         assert_eq!(
             linux_portable.package.name,
-            "Industrial-Grain-0.2.0-linux-x64.tar.xz"
+            "GRAIN-0.2.0-linux-x64.tar.xz"
         );
 
         let linux_deb = pick_asset_for(
@@ -1728,7 +1728,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             linux_deb.package.name,
-            "Industrial-Grain-0.2.0-linux-x64.deb"
+            "GRAIN-0.2.0-linux-x64.deb"
         );
 
         assert!(pick_asset_for(&found.assets, &InstallKind::Development, "x64").is_none());
@@ -1846,7 +1846,7 @@ mod tests {
         let valid = "7157177b8a6cb2174c1650ba8c71b363f2c78cba5330f88c4c02cf5b2b880646";
         assert_eq!(
             parse_sha256(&format!(
-                "{}  Industrial-Grain-0.2.0.tar.xz\n",
+                "{}  GRAIN-0.2.0.tar.xz\n",
                 valid.to_uppercase()
             )),
             Some(valid.to_owned())
@@ -1864,7 +1864,7 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         let base = format!("http://{addr}");
 
-        let asset_name = format!("Industrial-Grain-9.9.9-linux-{}.tar.xz", current_arch_tag());
+        let asset_name = format!("GRAIN-9.9.9-linux-{}.tar.xz", current_arch_tag());
         let sha_name = format!("{asset_name}.sha256");
         let releases_json = json!([{
             "tag_name": "v9.9.9",
@@ -2040,7 +2040,7 @@ mod tests {
         let scratch = std::env::temp_dir().join(format!("grain-swap-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&scratch);
         let target = scratch.join("GRAIN old");
-        let new_src = scratch.join("build/Industrial-Grain-9.9.9-linux-x64");
+        let new_src = scratch.join("build/GRAIN-9.9.9-linux-x64");
         let cache_dir = scratch.join("cache/9.9.9");
         let marker = scratch.join("relaunched.txt");
         let project = scratch.join("my film project");
@@ -2061,7 +2061,7 @@ mod tests {
         fs::set_permissions(&new_editor, fs::Permissions::from_mode(0o755)).unwrap();
 
         fs::create_dir_all(&cache_dir).unwrap();
-        let archive = cache_dir.join("Industrial-Grain-9.9.9-linux-x64.tar.xz");
+        let archive = cache_dir.join("GRAIN-9.9.9-linux-x64.tar.xz");
         #[expect(
             clippy::disallowed_methods,
             reason = "test fixture builds a temporary tar.xz archive and waits on it"
@@ -2071,7 +2071,7 @@ mod tests {
             .arg(&archive)
             .arg("-C")
             .arg(scratch.join("build"))
-            .arg("Industrial-Grain-9.9.9-linux-x64")
+            .arg("GRAIN-9.9.9-linux-x64")
             .status()
             .unwrap();
         assert!(tar_status.success());
@@ -2091,7 +2091,7 @@ mod tests {
                 dir: target.clone(),
             },
             archive_path: archive,
-            asset_name: "Industrial-Grain-9.9.9-linux-x64.tar.xz".into(),
+            asset_name: "GRAIN-9.9.9-linux-x64.tar.xz".into(),
             sha256,
         };
 
