@@ -1203,7 +1203,7 @@ impl Session {
     }
 
     /// Apply typed [`grain_state::model::EditOp`]s atomically at the active revision
-    /// (Track Solo/Mute/FX, Track/Bus Aux Sends, Sequence Tempo & TimeWarp).
+    /// (Track Solo/Mute/FX, observer TimeWarp).
     pub fn apply_ops(&mut self, ops: Vec<grain_state::model::EditOp>) {
         if ops.is_empty() {
             return;

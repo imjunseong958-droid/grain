@@ -24,12 +24,12 @@ pub use grain_protocol::ListedModel;
 
 pub use grain_protocol::GeoSpreadsheet;
 pub use grain_protocol::{
-    Author, AuthorKind, EditOp, EditParam, EditTempo, EditWarp, EditWarpKnot, ErrorCode, Interp,
+    Author, AuthorKind, EditOp, EditParam, EditWarp, EditWarpKnot, ErrorCode, Interp,
     PendingProposal, ProjectionStatus, ProposalEntry, ProposalFreshness, ProposalStatus,
-    ProposalVersion, RenderCodec, RenderQuality, RenderStatus, TimelineView, ViewBus, ViewClip,
-    ViewEffect, ViewKey, ViewMarker, ViewMask, ViewOutline, ViewOutlineKey, ViewParam,
-    ViewParamDef, ViewSend, ViewSequence, ViewSource, ViewSpeedKey, ViewTake, ViewTempo,
-    ViewTempoPoint, ViewTrack, ViewTrackKind, ViewTransition, ViewWarp, ViewWarpKnot,
+    ProposalVersion, RenderCodec, RenderQuality, RenderStatus, TimelineView, ViewClip, ViewEffect,
+    ViewKey, ViewMarker, ViewMask, ViewOutline, ViewOutlineKey, ViewParam, ViewParamDef,
+    ViewSequence, ViewSource, ViewSpeedKey, ViewTake, ViewTrack, ViewTrackKind, ViewTransition,
+    ViewWarp, ViewWarpKnot,
 };
 
 /// An event from the bridge. Each [`Command`](crate::Command) says which events answer it.

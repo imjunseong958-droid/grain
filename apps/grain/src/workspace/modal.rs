@@ -17,14 +17,14 @@ use grain_ui::theme::{self, layout, motion as scene};
 use grain_ui::ui;
 
 impl Workspace {
-    /// Whether the unified Audio/Timing & Geometry Spreadsheet Inspector modal is currently open.
+    /// Whether the unified Timing & Geometry Spreadsheet Inspector modal is currently open.
     pub fn inspector_open(&self) -> bool {
         self.modal
             .as_ref()
             .is_some_and(|(view, _)| view.clone().downcast::<InspectorView>().is_ok())
     }
 
-    /// Toggle the unified Inspector modal over the window (Audio & Timing + Geometry Spreadsheet).
+    /// Toggle the unified Inspector modal over the window (Timing + Geometry Spreadsheet).
     pub fn toggle_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((view, _)) = self.modal.as_ref()
             && view.clone().downcast::<InspectorView>().is_ok()

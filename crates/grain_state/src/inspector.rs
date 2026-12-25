@@ -1,9 +1,8 @@
 //! Pure, GPUI-free state, typed `EditOp` builders, and 4-class Geometry Spreadsheet table
-//! projections for the unified editor Inspector (Audio & Timing + Geometry Spreadsheet).
+//! projections for the unified editor Inspector (Timing + Geometry Spreadsheet).
 
 use crate::model::{
-    EditOp, EditParam, EditTempo, EditWarp, EditWarpKnot, GeoSpreadsheet, SequenceInfo, Timeline,
-    ViewParam,
+    EditOp, EditParam, EditWarp, EditWarpKnot, GeoSpreadsheet, SequenceInfo, Timeline,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -12,7 +11,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InspectorTab {
     #[default]
-    AudioTiming,
+    Timing,
     Geometry,
 }
 
@@ -39,24 +38,13 @@ impl GeoAttrClass {
     }
 }
 
-/// Quick-add audio insert FX presets surfaced in the track mixer strip.
+/// Quick-add audio insert FX presets surfaced in the track strip.
 pub const QUICK_TRACK_FX: &[(&str, &str)] = &[
     ("audio.eq@1", "EQ"),
     ("audio.comp@1", "Comp"),
     ("audio.reverb@1", "Reverb"),
     ("audio.kernel@1", "Kernel"),
 ];
-
-/// Read a numeric static or first-keyframe value from a [`ViewParam`] (e.g. send level in dB).
-pub fn param_number(param: &ViewParam, fallback: f64) -> f64 {
-    match param {
-        ViewParam::Value(v) => v.as_f64().unwrap_or(fallback),
-        ViewParam::Keyed(keys) => keys
-            .first()
-            .and_then(|k| k.value.as_f64())
-            .unwrap_or(fallback),
-    }
-}
 
 /// Current active [`SequenceInfo`] of `timeline`, matching `timeline.sequence` or falling back to
 /// the first sequence.
@@ -67,14 +55,6 @@ pub fn active_sequence(timeline: &Timeline) -> Option<&SequenceInfo> {
         return Some(found);
     }
     timeline.sequences.first()
-}
-
-/// Read the active sequence's primary BPM (from the first tempo point), if a tempo map is set.
-pub fn current_bpm(seq: &SequenceInfo) -> Option<f64> {
-    seq.tempo
-        .as_ref()
-        .and_then(|t| t.points.first())
-        .map(|p| p.bpm)
 }
 
 /// Human-readable summary of a sequence's [`ViewWarp`] (e.g. `"0.50× · 2 knots"` or `"1.00× (linear)"`).
@@ -101,7 +81,6 @@ pub fn op_set_track_solo(track_id: &str, solo: bool, sequence: Option<&str>) -> 
         track: track_id.to_owned(),
         sequence: sequence.map(str::to_owned),
         name: None,
-        bus: None,
         enabled: None,
         locked: None,
         muted: None,
@@ -118,7 +97,6 @@ pub fn op_set_track_muted(track_id: &str, muted: bool, sequence: Option<&str>) -
         track: track_id.to_owned(),
         sequence: sequence.map(str::to_owned),
         name: None,
-        bus: None,
         enabled: None,
         locked: None,
         muted: Some(muted),
@@ -172,79 +150,6 @@ pub fn op_remove_track_fx(track_id: &str, index: usize, sequence: Option<&str>) 
     }
 }
 
-/// Build an [`EditOp::TrackSendSet`] configuring a parallel track aux send into `bus_id`.
-pub fn op_set_track_send(
-    track_id: &str,
-    bus_id: &str,
-    level_db: f64,
-    pre_fader: bool,
-    sequence: Option<&str>,
-) -> EditOp {
-    EditOp::TrackSendSet {
-        track: track_id.to_owned(),
-        to: bus_id.to_owned(),
-        level: Some(EditParam::from_json(json!(level_db.clamp(-60.0, 12.0)))),
-        pre_fader: Some(pre_fader),
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
-/// Build an [`EditOp::TrackSendRemove`] deleting a track aux send to `bus_id`.
-pub fn op_remove_track_send(track_id: &str, bus_id: &str, sequence: Option<&str>) -> EditOp {
-    EditOp::TrackSendRemove {
-        track: track_id.to_owned(),
-        to: bus_id.to_owned(),
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
-/// Build an [`EditOp::BusSendSet`] configuring a parallel bus-to-bus aux send.
-pub fn op_set_bus_send(
-    bus_id: &str,
-    to_bus: &str,
-    level_db: f64,
-    pre_fader: bool,
-    sequence: Option<&str>,
-) -> EditOp {
-    EditOp::BusSendSet {
-        bus: bus_id.to_owned(),
-        to: to_bus.to_owned(),
-        level: Some(EditParam::from_json(json!(level_db.clamp(-60.0, 12.0)))),
-        pre_fader: Some(pre_fader),
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
-/// Build an [`EditOp::BusSendRemove`] deleting a bus aux send to `to_bus`.
-pub fn op_remove_bus_send(bus_id: &str, to_bus: &str, sequence: Option<&str>) -> EditOp {
-    EditOp::BusSendRemove {
-        bus: bus_id.to_owned(),
-        to: to_bus.to_owned(),
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
-/// Build an [`EditOp::SetSequence`] setting a constant BPM or clearing the tempo map (`None`).
-pub fn op_set_sequence_tempo(bpm: Option<f64>, sequence: Option<&str>) -> EditOp {
-    let tempo = match bpm {
-        Some(v) => EditTempo::Bpm(v.clamp(20.0, 300.0)),
-        None => EditTempo::Clear { clear: true },
-    };
-    EditOp::SetSequence {
-        width: None,
-        height: None,
-        name: None,
-        rate: None,
-        sample_rate: None,
-        color: None,
-        start: None,
-        metres: None,
-        tempo: Some(tempo),
-        warp: None,
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
 /// Build an [`EditOp::SetSequence`] setting a uniform observer-to-world time warp rate over
 /// `[0, duration_sec]` or clearing the warp (`None`).
 pub fn op_set_sequence_warp(
@@ -284,7 +189,6 @@ pub fn op_set_sequence_warp(
         color: None,
         start: None,
         metres: None,
-        tempo: None,
         warp: Some(warp),
         sequence: sequence.map(str::to_owned),
     }
@@ -405,5 +309,55 @@ fn format_sample<T: std::fmt::Debug>(sample: &[T]) -> String {
         format!("{} … (+{})", shown.join(", "), sample.len() - 3)
     } else {
         shown.join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{ViewWarp, ViewWarpKnot};
+
+    #[test]
+    fn timing_tab_is_default_and_warp_ops_serialize_cleanly() {
+        assert_eq!(InspectorTab::default(), InspectorTab::Timing);
+
+        let set_warp = op_set_sequence_warp(Some(0.5), 4.0, Some("s1"));
+        let json = serde_json::to_value(&set_warp).expect("serialize SetSequence warp");
+        assert_eq!(json["op"], "set-sequence");
+        assert!(json.get("tempo").is_none());
+        assert_eq!(json["warp"]["afterRate"], 0.5);
+
+        let clear_warp = op_set_sequence_warp(None, 4.0, None);
+        let clear_json = serde_json::to_value(&clear_warp).expect("serialize clear warp");
+        assert_eq!(clear_json["warp"]["clear"], true);
+
+        let solo = op_set_track_solo("A1", true, Some("s1"));
+        let solo_json = serde_json::to_value(&solo).expect("serialize SetTrack solo");
+        assert_eq!(solo_json["solo"], true);
+        assert!(solo_json.get("bus").is_none());
+    }
+
+    #[test]
+    fn warp_summary_reports_linear_and_scaled_rates() {
+        let mut seq = SequenceInfo::default();
+        assert_eq!(warp_summary(&seq), "Linear (1.00×)");
+
+        seq.warp = Some(ViewWarp {
+            knots: vec![
+                ViewWarpKnot {
+                    obs: 0.0,
+                    world: 0.0,
+                    interp: "linear".to_owned(),
+                },
+                ViewWarpKnot {
+                    obs: 4.0,
+                    world: 2.0,
+                    interp: "linear".to_owned(),
+                },
+            ],
+            before_rate: 0.5,
+            after_rate: 0.5,
+        });
+        assert_eq!(warp_summary(&seq), "0.50× · 2 knots");
     }
 }
