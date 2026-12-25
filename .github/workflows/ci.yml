@@ -10,6 +10,22 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
+  lean-formal:
+    name: Lean 4 Formal Verification (GrainProofs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          use-mathlib-cache: false
+          build: true
+          test: true
+          lint: false
+          leanchecker: true
+          leanchecker-args: GrainProofs
+
   linux:
     runs-on: ubuntu-latest
     steps:

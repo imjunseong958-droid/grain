@@ -27,6 +27,7 @@ Build and test the full workspace (no FFmpeg or physics engine required to compi
 ```bash
 cargo build --release -p grain -p grain-cli -p graind -p grain-mcp
 cargo test --workspace
+(cd lean && lake build && lake test)
 ```
 
 At runtime, GRAIN discovers the external GAUGE engine binaries via `GAUGE_BRIDGE_BIN`, `GAUGE_BIN`, `GAUGED_BIN`, `GAUGE_MCP_BIN`, `~/.gauge/bin/`, or `PATH`.
