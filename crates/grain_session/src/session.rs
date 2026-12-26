@@ -21,7 +21,7 @@ use grain_bridge::{
     AgentSettings, ChatProvider, Command, CommandName, ConversationsRequest, Event, Focus,
     FocusScope,
 };
-use grain_state::model::{ClipShow, Timeline, TimelineShow};
+use grain_state::model::{Timeline, TimelineShow};
 use grain_state::prefs::{Prefs, Provider};
 use grain_state::store::{Change, EditorState};
 use grain_ui::theme::motion;
@@ -1496,8 +1496,7 @@ impl Session {
     fn follow_grain(&mut self) {
         let at = self.state.agent_focus.first().copied().or_else(|| {
             let clip = self.state.agent_clips.first()?;
-            let start =
-                |timeline: &Timeline| timeline.clip(clip).map(|(_, clip)| clip.timeline_start);
+            let start = |timeline: &Timeline| timeline.output_cut(clip).map(|cut| cut.out_start);
             start(self.timeline()).or_else(|| self.live_cut().and_then(|(_, cut)| start(cut)))
         });
         if let Some(at) = at {
@@ -1581,11 +1580,7 @@ impl Session {
         let first = !self.timeline().has_clips();
         let placed = changes
             .iter()
-            .filter(|change| !change.removed)
-            .filter(|change| {
-                cut.clip(&change.clip)
-                    .is_some_and(|(track, _)| track.kind != grain_state::model::TrackKind::Audio)
-            })
+            .filter(|change| !change.removed && !change.clip.starts_with("audio:"))
             .count();
         let (keys, newest) = newest_change(&changes, &self.live_changes);
         let moved = keys != self.live_changes;
@@ -2542,16 +2537,16 @@ impl AskScope {
     }
 }
 
-/// A request's `focus`: with `clip` (one on `timeline`), its span, as the
-/// clip (`Clip`) or the sequence around it (`Sequence`); without, the
+/// A request's `focus`: with `clip` (an observer cut on `timeline`), its span, as the
+/// cut (`Clip`) or the sequence around it (`Sequence`); without, the
 /// sequence at `playhead`, which `Clip` cannot be.
 pub fn ask_focus(timeline: &Timeline, clip: Option<&str>, scope: AskScope, playhead: f64) -> Focus {
-    if let Some((_, clip)) = clip.and_then(|id| timeline.clip(id)) {
+    if let Some(cut) = clip.and_then(|id| timeline.output_cut(id)) {
         return Focus {
             scope: scope.focus_scope(),
-            clip: Some(clip.id.clone()),
-            from_frame: clip.start_frame,
-            to_frame: clip.end_frame(),
+            clip: Some(cut.id.clone()),
+            from_frame: timeline.frame_at(cut.out_start),
+            to_frame: timeline.frame_at(cut.out_start + cut.duration),
         };
     }
     let frame = timeline.frame_at(playhead.max(0.0));
@@ -2564,16 +2559,16 @@ pub fn ask_focus(timeline: &Timeline, clip: Option<&str>, scope: AskScope, playh
 }
 
 /// What the work row says a request is about until GRAIN says what it is
-/// doing: the clip's name, "Sequence around <clip>", or "Sequence at <tc>".
+/// doing: the cut's name, "Sequence around <cut>", or "Sequence at <tc>".
 pub fn ask_label(
     timeline: &Timeline,
     clip: Option<&str>,
     scope: AskScope,
     playhead: f64,
 ) -> String {
-    match clip.and_then(|id| timeline.clip(id)) {
-        Some((_, clip)) if scope == AskScope::Clip => clip.label().to_owned(),
-        Some((_, clip)) => format!("Sequence around {}", clip.label()),
+    match clip.and_then(|id| timeline.output_cut(id)) {
+        Some(cut) if scope == AskScope::Clip => cut.id.clone(),
+        Some(cut) => format!("Sequence around {}", cut.id),
         None => format!(
             "Sequence at {}",
             grain_state::model::timecode(playhead.max(0.0), timeline.rate())
@@ -2755,14 +2750,8 @@ pub fn newest_change(
     (keys, newest)
 }
 
-/// Where a timeline's program ends (tracks, World/OutputGraph, or reported duration), in seconds.
+/// Where a timeline's program ends (World/OutputGraph or reported duration), in seconds.
 fn timeline_end(timeline: &Timeline) -> f64 {
-    let track_end = timeline
-        .tracks
-        .iter()
-        .flat_map(|track| track.clips.iter())
-        .map(|clip| clip.end())
-        .fold(0.0, f64::max);
     let world_end = timeline
         .world
         .as_ref()
@@ -2784,7 +2773,7 @@ fn timeline_end(timeline: &Timeline) -> f64 {
     } else {
         0.0
     };
-    track_end.max(world_end).max(reported)
+    world_end.max(reported)
 }
 
 /// What the command registry is told of the proposal its commands act on

@@ -390,28 +390,22 @@ impl ChatView {
         // A colour change on one clip is said in a line of its own.
         let colour =
             timeline.and_then(|proposed| colour_change(session.timeline(), proposed, &changes));
-        // The clips it changes that show a picture, in time order.
+        // The Layer-E observer cuts it changes, in time order.
         let strip: Vec<StripFrame> = timeline
             .map(|proposed| {
                 let mut shown: Vec<_> = changes
                     .iter()
                     .filter(|change| !change.transition)
                     .filter_map(|change| {
-                        let source = [proposed, session.timeline()]
-                            .into_iter()
-                            .flat_map(|timeline| timeline.tracks.iter())
-                            // A sound has no picture to show.
-                            .filter(|track| track.kind == model::TrackKind::Video)
-                            .flat_map(|track| track.clips.iter())
-                            .find(|clip| clip.id == change.clip)
-                            .and_then(|clip| clip.source_id.as_deref())
-                            .filter(|source| !source.is_empty())?;
+                        let cut = proposed
+                            .output_cut(&change.clip)
+                            .or_else(|| session.timeline().output_cut(&change.clip))?;
                         Some((
                             change.span().0,
                             StripFrame {
                                 name: change.name.clone(),
                                 plate: strip_plate(&change.row(fps)),
-                                poster: session.artwork.poster(source),
+                                poster: session.artwork.poster(&cut.observer_id),
                             },
                         ))
                     })
