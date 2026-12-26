@@ -14,11 +14,16 @@ use gpui::{
 };
 use grain_session::session::Session;
 use grain_state::inspector::{
-    active_sequence, bounds_label, manifold_badge, op_add_track_fx, op_remove_track_fx,
-    op_set_sequence_warp, op_set_track_muted, op_set_track_solo, op_toggle_track_fx,
-    spreadsheet_rows, warp_summary, GeoAttrClass, InspectorTab, QUICK_TRACK_FX,
+    active_sequence, bounds_label, manifold_badge, op_add_output_audio_op, op_add_output_cut,
+    op_add_output_optical_op, op_add_output_overlay, op_add_track_fx, op_remove_output_cut,
+    op_remove_output_op, op_remove_output_overlay, op_remove_track_fx, op_set_sequence_warp,
+    op_set_track_muted, op_set_track_solo, op_toggle_output_op, op_toggle_track_fx,
+    spreadsheet_rows, warp_summary, GeoAttrClass, InspectorTab, QUICK_OPTICAL_OPS,
+    QUICK_OUTPUT_AUDIO_OPS, QUICK_TRACK_FX,
 };
-use grain_state::model::{EditOp, GeoSpreadsheet, Track, TrackKind};
+use grain_state::model::{
+    EditOp, GeoSpreadsheet, Track, TrackKind, ViewOutputGraph, ViewOutputKernelOp,
+};
 use grain_ui::icons::Icon;
 use grain_ui::motion;
 use grain_ui::theme::{self, motion as scene, radius, space, text};
@@ -598,6 +603,481 @@ impl InspectorView {
             .child(body)
             .into_any_element()
     }
+
+    fn render_output_graph(&self, cx: &mut Context<Self>) -> AnyElement {
+        let session = self.session.read(cx);
+        if !session.state.has_snapshot {
+            return div()
+                .p(px(space::S16))
+                .child(ui::label(
+                    "Connect to gauged to inspect Layer-P World and Layer-E OutputGraph.",
+                    text::BODY,
+                    theme::ink3(),
+                ))
+                .into_any_element();
+        }
+        let tl = &session.state.snapshot.timeline;
+        let seq = active_sequence(tl);
+        let seq_id = seq.map(|s| s.id.clone());
+        let seq_dur = tl.duration.max(seq.map_or(2.0, |s| s.duration)).max(1.0);
+        let playhead = session.state.position.max(0.0);
+        let world = tl.world.clone();
+        let output = world
+            .as_ref()
+            .and_then(|w| w.output.clone())
+            .unwrap_or_default();
+        let default_observer = world
+            .as_ref()
+            .and_then(|w| w.sensors.first().cloned())
+            .unwrap_or_else(|| "cam0".to_owned());
+
+        // 1. Layer-P World summary card (read-only physical manifold status).
+        let world_summary = match world.as_ref() {
+            Some(w) => format!(
+                "{} · {} domains · {} sensors · {} lights · {} media · {} annotations",
+                if w.frame.is_empty() {
+                    "metric_y_up"
+                } else {
+                    w.frame.as_str()
+                },
+                w.domains,
+                w.sensors.len(),
+                w.lights,
+                w.media_sources,
+                w.annotations
+            ),
+            None => "No Layer-P World declared yet (Layer-E ops still attach cleanly).".to_owned(),
+        };
+        let world_card = div()
+            .rounded(px(radius::CARD))
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::line())
+            .p(px(space::S12))
+            .flex()
+            .flex_col()
+            .gap(px(space::S4))
+            .child(ui::label(
+                "LAYER-P WORLD (FROZEN CAUSAL BASE)",
+                text::META_STRONG,
+                theme::ink3(),
+            ))
+            .child(ui::label(world_summary, text::BODY, theme::ink2()));
+
+        // 2. Observer Cuts card.
+        let cuts_card = self.render_cuts_card(
+            &output,
+            &default_observer,
+            playhead,
+            seq_dur,
+            seq_id.clone(),
+            cx,
+        );
+
+        // 3. Layer-E Optical Filters card.
+        let optical_card = self.render_optical_ops_card(&output, seq_id.clone(), cx);
+
+        // 4. Layer-E Audio Finishing card.
+        let audio_card = self.render_audio_ops_card(&output, seq_id.clone(), cx);
+
+        // 5. Layer-E Screen-Space Overlays card.
+        let overlays_card = self.render_overlays_card(&output, playhead, seq_dur, seq_id, cx);
+
+        div()
+            .id("inspector-output-scroll")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap(px(space::S12))
+            .p(px(space::S16))
+            .child(world_card)
+            .child(cuts_card)
+            .child(optical_card)
+            .child(audio_card)
+            .child(overlays_card)
+            .into_any_element()
+    }
+
+    fn render_cuts_card(
+        &self,
+        output: &ViewOutputGraph,
+        default_observer: &str,
+        playhead: f64,
+        seq_dur: f64,
+        seq_id: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let next_idx = output.cuts.len() + 1;
+        let obs_add = default_observer.to_owned();
+        let seq_add = seq_id.clone();
+        let mut list = div().flex().flex_col().gap(px(space::S6));
+        if output.cuts.is_empty() {
+            list = list.child(ui::label(
+                "No observer cuts (renders default World camera continuously).",
+                text::BODY,
+                theme::ink3(),
+            ));
+        } else {
+            for cut in &output.cuts {
+                let cid = cut.id.clone();
+                let seq_del = seq_id.clone();
+                let desc = match cut.transition.as_deref() {
+                    Some(tr) => format!(
+                        "{} · {} · {:.2}s..{:.2}s ({:.2}×) · {tr}",
+                        cut.id,
+                        cut.observer_id,
+                        cut.out_start,
+                        cut.out_start + cut.duration,
+                        cut.time_scale
+                    ),
+                    None => format!(
+                        "{} · {} · {:.2}s..{:.2}s ({:.2}×)",
+                        cut.id,
+                        cut.observer_id,
+                        cut.out_start,
+                        cut.out_start + cut.duration,
+                        cut.time_scale
+                    ),
+                };
+                list = list.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(space::S8))
+                        .rounded(px(radius::SMALL))
+                        .bg(theme::well())
+                        .px(px(space::S8))
+                        .py(px(space::S4))
+                        .child(ui::label(desc, text::TIMECODE, theme::ink()))
+                        .child(
+                            ui::icon_button(
+                                SharedString::from(format!("out-cut-del-{cid}")),
+                                Icon::Close,
+                            )
+                            .tooltip("Remove observer cut")
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    this.apply(op_remove_output_cut(&cid, seq_del.as_deref()), cx);
+                                },
+                            )),
+                        ),
+                );
+            }
+        }
+        div()
+            .rounded(px(radius::CARD))
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::line())
+            .p(px(space::S12))
+            .flex()
+            .flex_col()
+            .gap(px(space::S8))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(ui::label("OBSERVER CUTS", text::META_STRONG, theme::ink3()))
+                    .child(ui::button("out-cut-add", "+Cut").small().ghost().on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.apply(
+                                op_add_output_cut(
+                                    &format!("cut{next_idx}"),
+                                    &obs_add,
+                                    playhead,
+                                    (seq_dur - playhead).clamp(1.0, 2.0),
+                                    seq_add.as_deref(),
+                                ),
+                                cx,
+                            );
+                        }),
+                    )),
+            )
+            .child(list)
+            .into_any_element()
+    }
+
+    fn render_optical_ops_card(
+        &self,
+        output: &ViewOutputGraph,
+        seq_id: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let chips = self.render_output_op_chips("optical", &output.optical_ops, seq_id.clone(), cx);
+        let next_idx = output.optical_ops.len() + 1;
+        let mut quick = div().flex().flex_wrap().items_center().gap(px(space::S4));
+        for &(kind, kop, label) in QUICK_OPTICAL_OPS {
+            let seq_add = seq_id.clone();
+            let id = format!("opt_{}_{next_idx}", label.to_ascii_lowercase());
+            quick = quick.child(
+                ui::button(
+                    SharedString::from(format!("out-opt-add-{label}")),
+                    format!("+{label}"),
+                )
+                .small()
+                .ghost()
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.apply(
+                        op_add_output_optical_op(&id, kind, kop, seq_add.as_deref()),
+                        cx,
+                    );
+                })),
+            );
+        }
+        div()
+            .rounded(px(radius::CARD))
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::line())
+            .p(px(space::S12))
+            .flex()
+            .flex_col()
+            .gap(px(space::S8))
+            .child(ui::label(
+                "OPTICAL FILTERS & GRADE (LAYER E)",
+                text::META_STRONG,
+                theme::ink3(),
+            ))
+            .child(chips)
+            .child(quick)
+            .into_any_element()
+    }
+
+    fn render_audio_ops_card(
+        &self,
+        output: &ViewOutputGraph,
+        seq_id: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let chips = self.render_output_op_chips("audio", &output.audio_ops, seq_id.clone(), cx);
+        let next_idx = output.audio_ops.len() + 1;
+        let mut quick = div().flex().flex_wrap().items_center().gap(px(space::S4));
+        for &(kind, label) in QUICK_OUTPUT_AUDIO_OPS {
+            let seq_add = seq_id.clone();
+            let id = format!("aud_{}_{next_idx}", label.to_ascii_lowercase());
+            quick = quick.child(
+                ui::button(
+                    SharedString::from(format!("out-aud-add-{label}")),
+                    format!("+{label}"),
+                )
+                .small()
+                .ghost()
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.apply(op_add_output_audio_op(&id, kind, seq_add.as_deref()), cx);
+                })),
+            );
+        }
+        div()
+            .rounded(px(radius::CARD))
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::line())
+            .p(px(space::S12))
+            .flex()
+            .flex_col()
+            .gap(px(space::S8))
+            .child(ui::label(
+                "AUDIO FINISHING & MASTERING (LAYER E)",
+                text::META_STRONG,
+                theme::ink3(),
+            ))
+            .child(chips)
+            .child(quick)
+            .into_any_element()
+    }
+
+    fn render_output_op_chips(
+        &self,
+        channel: &'static str,
+        ops: &[ViewOutputKernelOp],
+        seq_id: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut row = div().flex().flex_wrap().items_center().gap(px(space::S4));
+        if ops.is_empty() {
+            return row
+                .child(ui::label("None", text::BODY, theme::ink3()))
+                .into_any_element();
+        }
+        for op in ops {
+            let id_tog = op.id.clone();
+            let id_del = op.id.clone();
+            let seq_tog = seq_id.clone();
+            let seq_del = seq_id.clone();
+            let next_en = !op.enabled;
+            let text_label = if op.enabled {
+                format!("{} ({})", op.id, op.kind)
+            } else {
+                format!("{} ({}) [off]", op.id, op.kind)
+            };
+            row = row.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(space::S2))
+                    .rounded(px(radius::SMALL))
+                    .bg(theme::well())
+                    .border_1()
+                    .border_color(theme::line())
+                    .px(px(space::S4))
+                    .py(px(space::S2))
+                    .child(
+                        ui::button(
+                            SharedString::from(format!("out-{channel}-tog-{}", op.id)),
+                            text_label,
+                        )
+                        .small()
+                        .ghost()
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.apply(
+                                    op_toggle_output_op(
+                                        channel,
+                                        &id_tog,
+                                        next_en,
+                                        seq_tog.as_deref(),
+                                    ),
+                                    cx,
+                                );
+                            },
+                        )),
+                    )
+                    .child(
+                        ui::icon_button(
+                            SharedString::from(format!("out-{channel}-del-{}", op.id)),
+                            Icon::Close,
+                        )
+                        .tooltip("Remove op")
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.apply(
+                                    op_remove_output_op(channel, &id_del, seq_del.as_deref()),
+                                    cx,
+                                );
+                            },
+                        )),
+                    ),
+            );
+        }
+        row.into_any_element()
+    }
+
+    fn render_overlays_card(
+        &self,
+        output: &ViewOutputGraph,
+        playhead: f64,
+        seq_dur: f64,
+        seq_id: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let next_idx = output.overlays.len() + 1;
+        let mut list = div().flex().flex_col().gap(px(space::S6));
+        if output.overlays.is_empty() {
+            list = list.child(ui::label(
+                "No screen-space overlays.",
+                text::BODY,
+                theme::ink3(),
+            ));
+        } else {
+            for ov in &output.overlays {
+                let oid = ov.id.clone();
+                let seq_del = seq_id.clone();
+                let label = format!(
+                    "{} · {} [{}] · {:.2}s..{:.2}s{}",
+                    ov.id,
+                    ov.kind,
+                    ov.stage,
+                    ov.start,
+                    ov.start + ov.duration,
+                    ov.text
+                        .as_deref()
+                        .map(|t| format!(" · \"{t}\""))
+                        .unwrap_or_default()
+                );
+                list = list.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(space::S8))
+                        .rounded(px(radius::SMALL))
+                        .bg(theme::well())
+                        .px(px(space::S8))
+                        .py(px(space::S4))
+                        .child(ui::label(label, text::TIMECODE, theme::ink()))
+                        .child(
+                            ui::icon_button(
+                                SharedString::from(format!("out-ov-del-{oid}")),
+                                Icon::Close,
+                            )
+                            .tooltip("Remove overlay")
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    this.apply(
+                                        op_remove_output_overlay(&oid, seq_del.as_deref()),
+                                        cx,
+                                    );
+                                },
+                            )),
+                        ),
+                );
+            }
+        }
+        let mut quick = div().flex().items_center().gap(px(space::S4));
+        for &(kind, label, sample_text) in &[
+            ("title", "+Title", Some("Title")),
+            ("subtitle", "+Subtitle", Some("Subtitle")),
+            ("hud", "+HUD", None),
+        ] {
+            let seq_add = seq_id.clone();
+            let id = format!("{kind}_{next_idx}");
+            quick = quick.child(
+                ui::button(SharedString::from(format!("out-ov-add-{kind}")), label)
+                    .small()
+                    .ghost()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.apply(
+                            op_add_output_overlay(
+                                &id,
+                                kind,
+                                sample_text,
+                                playhead,
+                                (seq_dur - playhead).clamp(1.0, 2.0),
+                                seq_add.as_deref(),
+                            ),
+                            cx,
+                        );
+                    })),
+            );
+        }
+        div()
+            .rounded(px(radius::CARD))
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::line())
+            .p(px(space::S12))
+            .flex()
+            .flex_col()
+            .gap(px(space::S8))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(ui::label(
+                        "SCREEN OVERLAYS (TITLES / SUBTITLES / HUD)",
+                        text::META_STRONG,
+                        theme::ink3(),
+                    ))
+                    .child(quick),
+            )
+            .child(list)
+            .into_any_element()
+    }
 }
 
 impl Focusable for InspectorView {
@@ -613,6 +1093,7 @@ impl Render for InspectorView {
             "inspector-tabs",
             &[
                 (InspectorTab::Timing, "Timing"),
+                (InspectorTab::Output, "Output Graph"),
                 (InspectorTab::Geometry, "Geometry Spreadsheet"),
             ],
             self.tab,
@@ -622,6 +1103,7 @@ impl Render for InspectorView {
         );
         let content = match self.tab {
             InspectorTab::Timing => self.render_timing(cx),
+            InspectorTab::Output => self.render_output_graph(cx),
             InspectorTab::Geometry => self.render_geometry_spreadsheet(cx),
         };
         div()

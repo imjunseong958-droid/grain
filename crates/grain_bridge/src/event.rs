@@ -27,9 +27,10 @@ pub use grain_protocol::{
     Author, AuthorKind, EditOp, EditParam, EditWarp, EditWarpKnot, ErrorCode, Interp,
     PendingProposal, ProjectionStatus, ProposalEntry, ProposalFreshness, ProposalStatus,
     ProposalVersion, RenderCodec, RenderQuality, RenderStatus, TimelineView, ViewClip, ViewEffect,
-    ViewKey, ViewMarker, ViewMask, ViewOutline, ViewOutlineKey, ViewParam, ViewParamDef,
-    ViewSequence, ViewSource, ViewSpeedKey, ViewTake, ViewTrack, ViewTrackKind, ViewTransition,
-    ViewWarp, ViewWarpKnot,
+    ViewKey, ViewMarker, ViewMask, ViewObserverCut, ViewOutline, ViewOutlineKey, ViewOutputGraph,
+    ViewOutputKernelOp, ViewOutputOverlay, ViewParam, ViewParamDef, ViewSequence, ViewSource,
+    ViewSpeedKey, ViewTake, ViewTrack, ViewTrackKind, ViewTransition, ViewWarp, ViewWarpKnot,
+    ViewWorld,
 };
 
 /// An event from the bridge. Each [`Command`](crate::Command) says which events answer it.
