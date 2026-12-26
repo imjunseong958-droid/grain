@@ -14,12 +14,11 @@ use std::collections::HashMap;
 
 pub use grain_bridge::event::{
     Author, Conversation, ConversationAsk as Ask, ConversationItem as Turn, ConversationSummary,
-    EditOp, EditParam, EditWarp, EditWarpKnot, GeoSpreadsheet, Interp, ProjectionStatus,
-    ProposalEntry as Proposal, ProposalFreshness, ProposalStatus, ProposalVersion,
-    QueuedRender as RenderJob, RenderCodec, RenderQuality, RenderStatus, Snapshot,
-    TimelineView as Timeline, ViewClip as Clip, ViewEffect, ViewKey, ViewMarker as Marker,
+    EditOp, EditWarp, EditWarpKnot, GeoSpreadsheet, ProjectionStatus, ProposalEntry as Proposal,
+    ProposalFreshness, ProposalStatus, ProposalVersion, QueuedRender as RenderJob, RenderCodec,
+    RenderQuality, RenderStatus, Snapshot, TimelineView as Timeline, ViewClip as Clip, ViewEffect,
     ViewObserverCut, ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay, ViewParam,
-    ViewSequence as SequenceInfo, ViewSource as Source, ViewTake as Take, ViewTrack as Track,
+    ViewSequence as SequenceInfo, ViewSource as Source, ViewTrack as Track,
     ViewTrackKind as TrackKind, ViewTransition as Transition, ViewWarp, ViewWarpKnot, ViewWorld,
 };
 

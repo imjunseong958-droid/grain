@@ -1,18 +1,15 @@
 //! Pure, GPUI-free state, typed `EditOp` builders, and 4-class Geometry Spreadsheet table
-//! projections for the unified editor Inspector (Timing + Geometry Spreadsheet).
+//! projections for the unified editor Inspector (Output Graph + TimeWarp + Geometry Spreadsheet).
 
-use crate::model::{
-    EditOp, EditParam, EditWarp, EditWarpKnot, GeoSpreadsheet, SequenceInfo, Timeline,
-};
-use serde_json::json;
+use crate::model::{EditOp, EditWarp, EditWarpKnot, GeoSpreadsheet, SequenceInfo, Timeline};
 use std::collections::BTreeMap;
 
 /// Top-level page inside the unified Inspector modal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InspectorTab {
     #[default]
-    Timing,
     Output,
+    Timing,
     Geometry,
 }
 
@@ -38,14 +35,6 @@ impl GeoAttrClass {
         }
     }
 }
-
-/// Quick-add audio insert FX presets surfaced in the track strip.
-pub const QUICK_TRACK_FX: &[(&str, &str)] = &[
-    ("audio.eq@1", "EQ"),
-    ("audio.comp@1", "Comp"),
-    ("audio.reverb@1", "Reverb"),
-    ("audio.kernel@1", "Kernel"),
-];
 
 /// Quick-add Layer-E optical finishing presets surfaced in the OutputGraph Inspector.
 pub const QUICK_OPTICAL_OPS: &[(&str, Option<&str>, &str)] = &[
@@ -92,81 +81,6 @@ pub fn warp_summary(seq: &SequenceInfo) -> String {
         }
     }
     format!("Custom · {n} knots (after {:.2}×)", warp.after_rate)
-}
-
-/// Build an [`EditOp::SetTrack`] toggling `solo` on `track_id`.
-pub fn op_set_track_solo(track_id: &str, solo: bool, sequence: Option<&str>) -> EditOp {
-    EditOp::SetTrack {
-        track: track_id.to_owned(),
-        sequence: sequence.map(str::to_owned),
-        name: None,
-        enabled: None,
-        locked: None,
-        muted: None,
-        solo: Some(solo),
-        params: BTreeMap::new(),
-        role: None,
-        sync_locked: None,
-    }
-}
-
-/// Build an [`EditOp::SetTrack`] toggling `muted` on `track_id`.
-pub fn op_set_track_muted(track_id: &str, muted: bool, sequence: Option<&str>) -> EditOp {
-    EditOp::SetTrack {
-        track: track_id.to_owned(),
-        sequence: sequence.map(str::to_owned),
-        name: None,
-        enabled: None,
-        locked: None,
-        muted: Some(muted),
-        solo: None,
-        params: BTreeMap::new(),
-        role: None,
-        sync_locked: None,
-    }
-}
-
-/// Build an [`EditOp::TrackFxAdd`] appending `fx` onto `track_id`.
-pub fn op_add_track_fx(track_id: &str, fx: &str, sequence: Option<&str>) -> EditOp {
-    let mut params = BTreeMap::new();
-    if fx.starts_with("audio.kernel") {
-        params.insert(
-            "code".to_owned(),
-            EditParam::from_json(json!("vec2(left, right)")),
-        );
-    }
-    EditOp::TrackFxAdd {
-        track: track_id.to_owned(),
-        fx: fx.to_owned(),
-        params,
-        index: None,
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
-/// Build an [`EditOp::TrackFxSet`] toggling `enabled` on a track insert effect.
-pub fn op_toggle_track_fx(
-    track_id: &str,
-    index: usize,
-    enabled: bool,
-    sequence: Option<&str>,
-) -> EditOp {
-    EditOp::TrackFxSet {
-        track: track_id.to_owned(),
-        index,
-        enabled: Some(enabled),
-        params: BTreeMap::new(),
-        sequence: sequence.map(str::to_owned),
-    }
-}
-
-/// Build an [`EditOp::TrackFxRemove`] deleting a track insert effect.
-pub fn op_remove_track_fx(track_id: &str, index: usize, sequence: Option<&str>) -> EditOp {
-    EditOp::TrackFxRemove {
-        track: track_id.to_owned(),
-        index,
-        sequence: sequence.map(str::to_owned),
-    }
 }
 
 /// Build an [`EditOp::SetSequence`] setting a uniform observer-to-world time warp rate over
@@ -489,8 +403,8 @@ mod tests {
     use crate::model::{ViewWarp, ViewWarpKnot};
 
     #[test]
-    fn timing_tab_is_default_and_warp_ops_serialize_cleanly() {
-        assert_eq!(InspectorTab::default(), InspectorTab::Timing);
+    fn output_tab_is_default_and_warp_ops_serialize_cleanly() {
+        assert_eq!(InspectorTab::default(), InspectorTab::Output);
 
         let set_warp = op_set_sequence_warp(Some(0.5), 4.0, Some("s1"));
         let json = serde_json::to_value(&set_warp).expect("serialize SetSequence warp");
@@ -501,11 +415,6 @@ mod tests {
         let clear_warp = op_set_sequence_warp(None, 4.0, None);
         let clear_json = serde_json::to_value(&clear_warp).expect("serialize clear warp");
         assert_eq!(clear_json["warp"]["clear"], true);
-
-        let solo = op_set_track_solo("A1", true, Some("s1"));
-        let solo_json = serde_json::to_value(&solo).expect("serialize SetTrack solo");
-        assert_eq!(solo_json["solo"], true);
-        assert!(solo_json.get("bus").is_none());
     }
 
     #[test]

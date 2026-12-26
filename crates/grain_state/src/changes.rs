@@ -27,7 +27,6 @@ pub struct ClipChange {
     pub retracked: bool,
     pub toggled: bool,
     pub retimed: bool,
-    pub relinked: bool,
     pub old_start: f64,
     pub old_end: f64,
     pub new_start: f64,
@@ -88,7 +87,6 @@ impl ClipChange {
                 (self.properties, "properties"),
                 (self.toggled, "enabled"),
                 (self.retimed, "speed"),
-                (self.relinked, "link"),
                 (self.retracked, "track"),
             ]
             .into_iter()
@@ -272,7 +270,6 @@ pub fn clip_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange> 
         change.retracked = track.id != was_track.id;
         change.toggled = clip.enabled != was.enabled;
         change.retimed = clip.speed != was.speed;
-        change.relinked = clip.link != was.link;
         if change.moved
             || change.trimmed
             || change.effects
@@ -280,7 +277,6 @@ pub fn clip_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange> 
             || change.retracked
             || change.toggled
             || change.retimed
-            || change.relinked
         {
             changes.push(change);
         }
