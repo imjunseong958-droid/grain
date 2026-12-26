@@ -303,11 +303,12 @@ impl StageView {
         let position = model::timecode(session.state.position, fps);
         let length = model::timecode(session.state.program_length(), fps);
         let playing = session.state.playing;
-        let pictured = session
-            .timeline()
-            .tracks
-            .iter()
-            .any(|track| track.kind == model::TrackKind::Video && !track.clips.is_empty())
+        let pictured = session.timeline().has_world_program()
+            || session
+                .timeline()
+                .tracks
+                .iter()
+                .any(|track| track.kind == model::TrackKind::Video && !track.clips.is_empty())
             || session.state.snapshot.proposal_timeline.is_some();
         let seek = self.seek_bar(reasons.get(SEEKS).cloned(), cx);
         let tall = layout::RESULT_THUMB;

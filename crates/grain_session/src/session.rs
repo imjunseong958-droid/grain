@@ -2755,14 +2755,36 @@ pub fn newest_change(
     (keys, newest)
 }
 
-/// Where a timeline's last clip ends, in seconds.
+/// Where a timeline's program ends (tracks, World/OutputGraph, or reported duration), in seconds.
 fn timeline_end(timeline: &Timeline) -> f64 {
-    timeline
+    let track_end = timeline
         .tracks
         .iter()
         .flat_map(|track| track.clips.iter())
         .map(|clip| clip.end())
-        .fold(0.0, f64::max)
+        .fold(0.0, f64::max);
+    let world_end = timeline
+        .world
+        .as_ref()
+        .map(|world| {
+            let mut end = world.seconds.unwrap_or(0.0).max(0.0);
+            if let Some(output) = &world.output {
+                for cut in &output.cuts {
+                    end = end.max(cut.out_start + cut.duration);
+                }
+                for overlay in &output.overlays {
+                    end = end.max(overlay.start + overlay.duration);
+                }
+            }
+            end
+        })
+        .unwrap_or(0.0);
+    let reported = if timeline.duration.is_finite() {
+        timeline.duration.max(0.0)
+    } else {
+        0.0
+    };
+    track_end.max(world_end).max(reported)
 }
 
 /// What the command registry is told of the proposal its commands act on

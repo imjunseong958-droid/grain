@@ -296,6 +296,239 @@ pub fn clip_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange> 
         });
     }
     changes.extend(transition_changes(program, proposed));
+    changes.extend(world_output_changes(program, proposed));
+    changes
+}
+
+/// Layer-P World summary and Layer-E OutputGraph diffs (observer cuts, optical/audio kernel ops,
+/// screen-space overlays) so proposals on trackless World projects surface in change cards/reels.
+fn world_output_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange> {
+    const NEAR: f64 = 1e-4;
+    let mut changes = Vec::new();
+    let span_end = program.duration.max(proposed.duration).max(0.0);
+
+    // 1. Layer-P World summary change (frame, seconds, domains, sensors, lights, media, annotations).
+    fn same_layer_p(a: &model::ViewWorld, b: &model::ViewWorld) -> bool {
+        a.frame == b.frame
+            && a.seconds == b.seconds
+            && a.domains == b.domains
+            && a.sensors == b.sensors
+            && a.lights == b.lights
+            && a.media_sources == b.media_sources
+            && a.annotations == b.annotations
+    }
+    match (program.world.as_ref(), proposed.world.as_ref()) {
+        (None, Some(after)) => changes.push(ClipChange {
+            clip: "world:layer-p".to_owned(),
+            name: format!("World ({} domains)", after.domains),
+            track: "Layer P".to_owned(),
+            added: true,
+            new_start: 0.0,
+            new_end: after.seconds.unwrap_or(span_end).max(0.0),
+            ..ClipChange::default()
+        }),
+        (Some(before), None) => changes.push(ClipChange {
+            clip: "world:layer-p".to_owned(),
+            name: "World".to_owned(),
+            track: "Layer P".to_owned(),
+            removed: true,
+            old_start: 0.0,
+            old_end: before.seconds.unwrap_or(span_end).max(0.0),
+            ..ClipChange::default()
+        }),
+        (Some(before), Some(after)) if !same_layer_p(before, after) => {
+            changes.push(ClipChange {
+                clip: "world:layer-p".to_owned(),
+                name: format!("World ({} domains)", after.domains),
+                track: "Layer P".to_owned(),
+                properties: true,
+                old_start: 0.0,
+                old_end: before.seconds.unwrap_or(span_end).max(0.0),
+                new_start: 0.0,
+                new_end: after.seconds.unwrap_or(span_end).max(0.0),
+                ..ClipChange::default()
+            });
+        }
+        _ => {}
+    }
+
+    let empty = model::ViewOutputGraph::default();
+    let before_out = program
+        .world
+        .as_ref()
+        .and_then(|w| w.output.as_ref())
+        .unwrap_or(&empty);
+    let after_out = proposed
+        .world
+        .as_ref()
+        .and_then(|w| w.output.as_ref())
+        .unwrap_or(&empty);
+
+    // 2. Observer cuts.
+    for cut in &after_out.cuts {
+        let mut change = ClipChange {
+            clip: format!("cut:{}", cut.id),
+            name: format!("{} ({})", cut.id, cut.observer_id),
+            track: "Output · Cuts".to_owned(),
+            new_start: cut.out_start,
+            new_end: cut.out_start + cut.duration,
+            ..ClipChange::default()
+        };
+        let Some(was) = before_out.cuts.iter().find(|c| c.id == cut.id) else {
+            change.added = true;
+            changes.push(change);
+            continue;
+        };
+        change.old_start = was.out_start;
+        change.old_end = was.out_start + was.duration;
+        change.moved = (cut.out_start - was.out_start).abs() > NEAR;
+        change.trimmed = (cut.duration - was.duration).abs() > NEAR;
+        change.retimed = (cut.time_scale - was.time_scale).abs() > NEAR;
+        change.properties = cut.observer_id != was.observer_id
+            || cut.layer != was.layer
+            || (cut.world_start - was.world_start).abs() > NEAR
+            || cut.audio_observer_id != was.audio_observer_id
+            || (cut.audio_offset - was.audio_offset).abs() > NEAR
+            || cut.transition != was.transition
+            || (cut.transition_duration - was.transition_duration).abs() > NEAR
+            || cut.blend != was.blend
+            || (cut.opacity - was.opacity).abs() > NEAR;
+        if change.moved || change.trimmed || change.retimed || change.properties {
+            changes.push(change);
+        }
+    }
+    for was in &before_out.cuts {
+        if after_out.cuts.iter().any(|c| c.id == was.id) {
+            continue;
+        }
+        changes.push(ClipChange {
+            clip: format!("cut:{}", was.id),
+            name: format!("{} ({})", was.id, was.observer_id),
+            track: "Output · Cuts".to_owned(),
+            removed: true,
+            old_start: was.out_start,
+            old_end: was.out_start + was.duration,
+            ..ClipChange::default()
+        });
+    }
+
+    // 3. Optical & audio finishing kernel ops.
+    let diff_ops = |changes: &mut Vec<ClipChange>,
+                    prefix: &str,
+                    track_label: &str,
+                    before_ops: &[model::ViewOutputKernelOp],
+                    after_ops: &[model::ViewOutputKernelOp]| {
+        for op in after_ops {
+            let mut change = ClipChange {
+                clip: format!("{prefix}:{}", op.id),
+                name: format!("{} ({})", op.id, op.kind),
+                track: track_label.to_owned(),
+                new_start: 0.0,
+                new_end: span_end,
+                ..ClipChange::default()
+            };
+            let Some(was) = before_ops.iter().find(|o| o.id == op.id) else {
+                change.added = true;
+                changes.push(change);
+                continue;
+            };
+            change.old_start = 0.0;
+            change.old_end = span_end;
+            change.toggled = op.enabled != was.enabled;
+            change.effects = op.kind != was.kind
+                || op.op != was.op
+                || op.code != was.code
+                || op.asset_path != was.asset_path
+                || op.params != was.params
+                || (op.mix - was.mix).abs() > NEAR
+                || (op.opacity - was.opacity).abs() > NEAR
+                || op.blend != was.blend;
+            if change.toggled || change.effects {
+                changes.push(change);
+            }
+        }
+        for was in before_ops {
+            if after_ops.iter().any(|o| o.id == was.id) {
+                continue;
+            }
+            changes.push(ClipChange {
+                clip: format!("{prefix}:{}", was.id),
+                name: format!("{} ({})", was.id, was.kind),
+                track: track_label.to_owned(),
+                removed: true,
+                old_start: 0.0,
+                old_end: span_end,
+                ..ClipChange::default()
+            });
+        }
+    };
+    diff_ops(
+        &mut changes,
+        "optical",
+        "Output · Optical",
+        &before_out.optical_ops,
+        &after_out.optical_ops,
+    );
+    diff_ops(
+        &mut changes,
+        "audio",
+        "Output · Audio",
+        &before_out.audio_ops,
+        &after_out.audio_ops,
+    );
+
+    // 4. Screen-space overlays.
+    for ov in &after_out.overlays {
+        let mut change = ClipChange {
+            clip: format!("overlay:{}", ov.id),
+            name: ov
+                .text
+                .as_deref()
+                .filter(|t| !t.trim().is_empty())
+                .map(|t| format!("{} · {}", ov.kind, t.trim()))
+                .unwrap_or_else(|| format!("{} ({})", ov.id, ov.kind)),
+            track: "Output · Overlays".to_owned(),
+            new_start: ov.start,
+            new_end: ov.start + ov.duration,
+            ..ClipChange::default()
+        };
+        let Some(was) = before_out.overlays.iter().find(|o| o.id == ov.id) else {
+            change.added = true;
+            changes.push(change);
+            continue;
+        };
+        change.old_start = was.start;
+        change.old_end = was.start + was.duration;
+        change.moved = (ov.start - was.start).abs() > NEAR;
+        change.trimmed = (ov.duration - was.duration).abs() > NEAR;
+        change.toggled = ov.enabled != was.enabled;
+        change.properties = ov.kind != was.kind
+            || ov.stage != was.stage
+            || ov.z_order != was.z_order
+            || ov.text != was.text
+            || ov.asset_path != was.asset_path
+            || ov.rect_norm != was.rect_norm
+            || (ov.opacity - was.opacity).abs() > NEAR
+            || ov.blend != was.blend;
+        if change.moved || change.trimmed || change.toggled || change.properties {
+            changes.push(change);
+        }
+    }
+    for was in &before_out.overlays {
+        if after_out.overlays.iter().any(|o| o.id == was.id) {
+            continue;
+        }
+        changes.push(ClipChange {
+            clip: format!("overlay:{}", was.id),
+            name: format!("{} ({})", was.id, was.kind),
+            track: "Output · Overlays".to_owned(),
+            removed: true,
+            old_start: was.start,
+            old_end: was.start + was.duration,
+            ..ClipChange::default()
+        });
+    }
+
     changes
 }
 
@@ -356,4 +589,97 @@ fn transition_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange
         });
     }
     changes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::{
+        ViewObserverCut, ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay, ViewWorld,
+    };
+
+    #[test]
+    fn world_output_proposal_diffs_cuts_ops_overlays_and_layer_p() {
+        let before = Timeline {
+            duration: 4.0,
+            world: Some(ViewWorld {
+                frame: "metric_y_up".into(),
+                seconds: Some(4.0),
+                domains: 1,
+                output: Some(ViewOutputGraph {
+                    cuts: vec![ViewObserverCut {
+                        id: "cut1".into(),
+                        observer_id: "cam0".into(),
+                        out_start: 0.0,
+                        duration: 2.0,
+                        time_scale: 1.0,
+                        opacity: 1.0,
+                        ..ViewObserverCut::default()
+                    }],
+                    optical_ops: vec![ViewOutputKernelOp {
+                        id: "grade1".into(),
+                        kind: "grade.filmic".into(),
+                        mix: 1.0,
+                        opacity: 1.0,
+                        enabled: true,
+                        ..ViewOutputKernelOp::default()
+                    }],
+                    ..ViewOutputGraph::default()
+                }),
+                ..ViewWorld::default()
+            }),
+            ..Timeline::default()
+        };
+        let after = Timeline {
+            duration: 5.0,
+            world: Some(ViewWorld {
+                frame: "metric_y_up".into(),
+                seconds: Some(5.0),
+                domains: 2,
+                output: Some(ViewOutputGraph {
+                    cuts: vec![ViewObserverCut {
+                        id: "cut1".into(),
+                        observer_id: "cam0".into(),
+                        out_start: 0.0,
+                        duration: 3.0,
+                        time_scale: 1.0,
+                        opacity: 1.0,
+                        ..ViewObserverCut::default()
+                    }],
+                    optical_ops: vec![ViewOutputKernelOp {
+                        id: "grade1".into(),
+                        kind: "grade.filmic".into(),
+                        mix: 1.0,
+                        opacity: 1.0,
+                        enabled: false,
+                        ..ViewOutputKernelOp::default()
+                    }],
+                    overlays: vec![ViewOutputOverlay {
+                        id: "t1".into(),
+                        kind: "title".into(),
+                        stage: "post_grade".into(),
+                        start: 0.5,
+                        duration: 1.5,
+                        text: Some("Opening".into()),
+                        opacity: 1.0,
+                        enabled: true,
+                        ..ViewOutputOverlay::default()
+                    }],
+                    ..ViewOutputGraph::default()
+                }),
+                ..ViewWorld::default()
+            }),
+            ..Timeline::default()
+        };
+
+        let diffs = clip_changes(&before, &after);
+        assert!(diffs
+            .iter()
+            .any(|c| c.clip == "world:layer-p" && c.properties));
+        assert!(diffs.iter().any(|c| c.clip == "cut:cut1" && c.trimmed));
+        assert!(diffs
+            .iter()
+            .any(|c| c.clip == "optical:grade1" && c.toggled));
+        assert!(diffs.iter().any(|c| c.clip == "overlay:t1" && c.added));
+    }
 }

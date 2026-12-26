@@ -275,14 +275,15 @@ pub enum Command {
     /// Compute the spatiotemporal interaction report (3D contacts, screen overlaps, Z-swaps)
     /// for the active project sequence and emit [`Event::Interactions`].
     Interactions,
-    /// Apply typed [`grain_protocol::EditOp`]s atomically on `revision` (e.g. Track Solo/FX,
+    /// Apply typed [`grain_protocol::EditOp`]s atomically on `revision` (e.g. OutputGraph edits,
     /// observer TimeWarp) and publish the resulting `state`.
     ApplyOps {
         ops: Vec<grain_protocol::EditOp>,
         revision: u64,
     },
     /// Inspect the 4-class Geometry Spreadsheet (`Detail`/`Primitive`/`Point`/`Vertex`) for
-    /// procedural `gen=mesh@1` clips at `at_flicks` and emit [`Event::GeoSpreadsheet`].
+    /// Layer-P World physics geometry domains (and legacy mesh clips) at `at_flicks` and emit
+    /// [`Event::GeoSpreadsheet`].
     GeoSpreadsheet {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sequence: Option<String>,
