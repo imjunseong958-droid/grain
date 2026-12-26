@@ -10,44 +10,28 @@
 //! does not read is empty.
 
 use serde_json::{Map, Value};
-use std::collections::HashMap;
 
 pub use grain_bridge::event::{
     Author, Conversation, ConversationAsk as Ask, ConversationItem as Turn, ConversationSummary,
     EditOp, EditWarp, EditWarpKnot, GeoSpreadsheet, ProjectionStatus, ProposalEntry as Proposal,
     ProposalFreshness, ProposalStatus, ProposalVersion, QueuedRender as RenderJob, RenderCodec,
-    RenderQuality, RenderStatus, Snapshot, TimelineView as Timeline, ViewClip as Clip, ViewEffect,
-    ViewObserverCut, ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay, ViewParam,
-    ViewSequence as SequenceInfo, ViewSource as Source, ViewTrack as Track,
-    ViewTrackKind as TrackKind, ViewTransition as Transition, ViewWarp, ViewWarpKnot, ViewWorld,
+    RenderQuality, RenderStatus, Snapshot, TimelineView as Timeline, ViewObserverCut,
+    ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay, ViewSequence as SequenceInfo,
+    ViewSource as Source, ViewWarp, ViewWarpKnot, ViewWorld,
 };
 
 /// How the editor reads and shows a timeline.
 pub trait TimelineShow {
-    /// Reads a snapshot's timeline, its media named and each clip of media
-    /// that has no name of its own given its media's ([`TimelineShow::name_clips`]);
+    /// Reads a snapshot's timeline with its media named ([`TimelineShow::name_clips`]);
     /// one that does not read (any field of the wrong type) is empty.
     fn from_value(value: &Value) -> Self;
 
-    /// Names the media ([`crate::names::source_names`]) and gives each clip
-    /// of media with a file its media's name to go by when it has none of
-    /// its own: [`ClipShow::label`] then says it on the timeline, in a
-    /// proposal's change rows and wherever else a clip is named. The clip's
-    /// own `name` is left as the view has it.
+    /// Names the media ([`crate::names::source_names`]).
     fn name_clips(&mut self);
 
     /// The readable name of media `id` ([`crate::names::source_names`]);
     /// the id itself for media the timeline does not have.
     fn media_name(&self, id: &str) -> String;
-
-    /// A track's badge as its head and the Media band say it: "V1", "A2",
-    /// counting picture tracks (captions among them) and sound tracks apart,
-    /// in the timeline's order. The id itself for a track it does not have.
-    fn track_badge(&self, id: &str) -> String;
-
-    /// The badges of the tracks each media's clips are on, by media id, in
-    /// the timeline's order ("V1", "A1"): where it is used.
-    fn used_on(&self) -> HashMap<String, Vec<String>>;
 
     /// Width over height of the picture; 16:9 when the sequence says none.
     fn aspect(&self) -> f32;
@@ -56,7 +40,7 @@ pub trait TimelineShow {
     /// size; with none, the largest of its media's pictures; with none of
     /// those, 1920 × 1080. gauged sends a size with every sequence (a
     /// document must say `size=`), so the fallbacks only answer a project
-    /// with no sequence, which has no clips to place.
+    /// with no sequence.
     fn canvas(&self) -> (u32, u32);
 }
 
@@ -69,25 +53,6 @@ impl TimelineShow for Timeline {
 
     fn name_clips(&mut self) {
         self.media_names = crate::names::source_names(&self.sources);
-        let named: HashMap<&str, &str> = self
-            .sources
-            .iter()
-            .filter(|source| !source.path.is_empty())
-            .filter_map(|source| {
-                self.media_names
-                    .get(&source.id)
-                    .map(|name| (source.id.as_str(), name.as_str()))
-            })
-            .collect();
-        for track in &mut self.tracks {
-            for clip in &mut track.clips {
-                clip.media_name = clip
-                    .source_id
-                    .as_deref()
-                    .and_then(|source| named.get(source))
-                    .map(|name| (*name).to_owned());
-            }
-        }
     }
 
     fn media_name(&self, id: &str) -> String {
@@ -97,41 +62,6 @@ impl TimelineShow for Timeline {
         crate::names::source_names(&self.sources)
             .remove(id)
             .unwrap_or_else(|| id.to_owned())
-    }
-
-    fn track_badge(&self, id: &str) -> String {
-        let (mut picture, mut sound) = (0, 0);
-        for track in &self.tracks {
-            let audio = track.kind == TrackKind::Audio;
-            let number = if audio {
-                sound += 1;
-                sound
-            } else {
-                picture += 1;
-                picture
-            };
-            if track.id == id {
-                return format!("{}{number}", if audio { 'A' } else { 'V' });
-            }
-        }
-        id.to_owned()
-    }
-
-    fn used_on(&self) -> HashMap<String, Vec<String>> {
-        let mut used: HashMap<String, Vec<String>> = HashMap::new();
-        for track in &self.tracks {
-            let badge = self.track_badge(&track.id);
-            for clip in &track.clips {
-                let Some(source) = clip.source_id.as_deref().filter(|id| !id.is_empty()) else {
-                    continue;
-                };
-                let on = used.entry(source.to_owned()).or_default();
-                if !on.contains(&badge) {
-                    on.push(badge.clone());
-                }
-            }
-        }
-        used
     }
 
     fn aspect(&self) -> f32 {
@@ -161,97 +91,6 @@ impl TimelineShow for Timeline {
 /// How long a source edit places media that has no length of its own (a
 /// still), in seconds.
 pub const STILL_SECONDS: f64 = 5.0;
-
-/// How the editor names a track.
-pub trait TrackShow {
-    /// What the track is called: its name, else its id.
-    fn label(&self) -> &str;
-}
-
-impl TrackShow for Track {
-    fn label(&self) -> &str {
-        self.name
-            .as_deref()
-            .filter(|name| !name.is_empty())
-            .unwrap_or(&self.id)
-    }
-}
-
-/// How the editor names and shows a clip.
-pub trait ClipShow {
-    /// What the clip is called: its name, its media's name, its text,
-    /// else its id.
-    fn label(&self) -> &str;
-
-    /// Property `key`'s one value (`gain` in dB, `opacity`…); null when it
-    /// has none or has keyframes.
-    fn prop(&self, key: &str) -> &Value;
-
-    /// What its name bar says after its name: for a generated picture, its
-    /// text when that is not its name, its blend when not normal and its
-    /// opacity under 100%; for any other clip its speed when not 100%.
-    fn secondary(&self) -> String;
-}
-
-impl ClipShow for Clip {
-    fn label(&self) -> &str {
-        [
-            self.name.as_deref(),
-            self.media_name.as_deref(),
-            self.text.as_deref(),
-        ]
-        .into_iter()
-        .flatten()
-        .find(|name| !name.is_empty())
-        .unwrap_or(&self.id)
-    }
-
-    fn prop(&self, key: &str) -> &Value {
-        self.props
-            .get(key)
-            .and_then(ViewParam::value)
-            .unwrap_or(&Value::Null)
-    }
-
-    fn secondary(&self) -> String {
-        if self.kind == "generator" {
-            let mut parts = Vec::new();
-            let text = self
-                .prop("text")
-                .as_str()
-                .unwrap_or_default()
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ");
-            let name = self
-                .label()
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ");
-            if !text.is_empty() && text != name {
-                parts.push(text);
-            }
-            if let Some(blend) = self
-                .prop("blend")
-                .as_str()
-                .filter(|blend| !blend.is_empty() && *blend != "normal")
-            {
-                let mut letters = blend.chars();
-                let first = letters.next().map(|c| c.to_uppercase().collect::<String>());
-                parts.push(format!("{}{}", first.unwrap_or_default(), letters.as_str()));
-            }
-            if let Some(opacity) = self.prop("opacity").as_f64().filter(|o| *o < 0.9995) {
-                parts.push(format!("{}%", (opacity * 100.0).round() as i64));
-            }
-            return parts.join(" · ");
-        }
-        let speed = self.speed.unwrap_or(1.0);
-        if (speed - 1.0).abs() > 0.0005 && speed.is_finite() {
-            return format!("{}%", (speed.abs() * 100.0).round() as i64);
-        }
-        String::new()
-    }
-}
 
 /// How the editor names a media and places it.
 pub trait SourceShow {
@@ -416,59 +255,6 @@ impl RenderJobShow for RenderJob {
     fn is_active(&self) -> bool {
         self.status.is_under_way()
     }
-}
-
-/// The span of the program a proposal changes, padded by `pad` seconds
-/// either side and held to `most` seconds: where `proposed` has a clip that
-/// `current` lacks, lacks one it has, or has one placed or cut otherwise.
-/// None when nothing differs.
-pub fn changed_span(
-    current: &Timeline,
-    proposed: &Timeline,
-    pad: f64,
-    most: f64,
-) -> Option<(f64, f64)> {
-    fn clips(timeline: &Timeline) -> Vec<(&str, &Clip)> {
-        timeline
-            .tracks
-            .iter()
-            .flat_map(|track| {
-                track
-                    .clips
-                    .iter()
-                    .map(move |clip| (track.id.as_str(), clip))
-            })
-            .collect()
-    }
-    let before = clips(current);
-    let after = clips(proposed);
-    let same = |(track, clip): &(&str, &Clip), others: &[(&str, &Clip)]| {
-        others.iter().any(|(other_track, other)| {
-            other.id == clip.id
-                && other_track == track
-                && other.start_frame == clip.start_frame
-                && other.duration_frames == clip.duration_frames
-                && other.source_in == clip.source_in
-                && other.enabled == clip.enabled
-        })
-    };
-    let mut span: Option<(f64, f64)> = None;
-    let changed = after
-        .iter()
-        .filter(|entry| !same(entry, &before))
-        .chain(before.iter().filter(|entry| !same(entry, &after)));
-    for (_, clip) in changed {
-        let (start, end) = (clip.timeline_start, clip.end());
-        span = Some(match span {
-            Some((low, high)) => (low.min(start), high.max(end)),
-            None => (start, end),
-        });
-    }
-    let (start, end) = span?;
-    let length = proposed.duration.max(current.duration).max(end);
-    let start = (start - pad).max(0.0);
-    let end = (end + pad).min(length.max(start));
-    Some((start, end.min(start + most).max(start)))
 }
 
 /// A time GRAIN names, in seconds of the program:

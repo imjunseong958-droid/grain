@@ -5,7 +5,6 @@
 //! the next comes; the reel's strip floats over the picture's top.
 
 use super::StageView;
-use grain_state::model;
 use grain_ui::motion;
 // The Before|After line's sweep, there and back, and how far across the
 // picture it goes; the glow either side of it, the tags at the picture's
@@ -151,12 +150,16 @@ impl StageView {
         let session = self.session.read(cx);
         let clip = session
             .timeline()
-            .tracks
-            .iter()
-            .filter(|track| track.kind == model::TrackKind::Video)
-            .flat_map(|track| track.clips.iter())
-            .find(|clip| clip.timeline_start <= at && at < clip.end())
-            .map(|clip| clip.id.clone());
+            .world
+            .as_ref()
+            .and_then(|world| world.output.as_ref())
+            .and_then(|output| {
+                output
+                    .cuts
+                    .iter()
+                    .find(|cut| cut.out_start <= at && at < cut.out_start + cut.duration)
+                    .map(|cut| cut.id.clone())
+            });
         if let Some(clip) = clip {
             self.session.update(cx, |session, _| {
                 session.send(Command::EffectPreviews(EffectPreviewsRequest {

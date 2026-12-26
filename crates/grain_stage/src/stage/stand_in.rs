@@ -19,47 +19,50 @@ use std::sync::Arc;
 use std::time::Instant;
 
 /// The media whose poster stands in for the picture at `at` of
-/// `timeline` until a frame comes: the topmost picture clip there with
-/// media of its own (a title or a solid has none), else the first clip of
-/// footage on the timeline. None with no footage.
+/// `timeline` until a frame comes: the observer/source of the active Layer-E
+/// cut there (or earliest cut), else the first picture source of the project.
 pub fn poster_source(timeline: &model::Timeline, at: f64) -> Option<String> {
-    let pictures = || {
-        timeline
-            .tracks
+    if let Some(output) = timeline.world.as_ref().and_then(|w| w.output.as_ref()) {
+        let cut = output
+            .cuts
             .iter()
-            .rev()
-            .filter(|track| track.kind == model::TrackKind::Video)
-    };
-    pictures()
-        .flat_map(|track| track.clips.iter())
-        .find(|clip| clip.timeline_start <= at && at < clip.end() && clip.source_id.is_some())
-        .or_else(|| {
-            pictures()
-                .flat_map(|track| track.clips.iter())
-                .filter(|clip| clip.source_id.is_some())
-                .min_by(|a, b| a.timeline_start.total_cmp(&b.timeline_start))
-        })
-        .and_then(|clip| clip.source_id.clone())
+            .find(|c| c.out_start <= at && at < c.out_start + c.duration)
+            .or_else(|| {
+                output
+                    .cuts
+                    .iter()
+                    .min_by(|a, b| a.out_start.total_cmp(&b.out_start))
+            });
+        if let Some(cut) = cut
+            && timeline.source(&cut.observer_id).is_some()
+        {
+            return Some(cut.observer_id.clone());
+        }
+    }
+    timeline
+        .sources
+        .iter()
+        .find(|source| source.is_picture())
+        .map(|source| source.id.clone())
 }
 
-/// Of `timeline`'s picture clips with media, those not in `seen`, in the
-/// order they lie (as a cut builds, each newly placed clip): their ids
-/// and media.
+/// Of `timeline`'s Layer-E observer cuts, those not in `seen`, in the
+/// order they lie (as a cut builds, each newly placed cut): their ids
+/// and observer ids.
 pub fn placed_clips(seen: &HashSet<String>, timeline: &model::Timeline) -> Vec<(String, String)> {
     let mut placed: Vec<(f64, String, String)> = timeline
-        .tracks
-        .iter()
-        .filter(|track| track.kind == model::TrackKind::Video)
-        .flat_map(|track| track.clips.iter())
-        .filter(|clip| !seen.contains(&clip.id))
-        .filter_map(|clip| {
-            Some((
-                clip.timeline_start,
-                clip.id.clone(),
-                clip.source_id.clone()?,
-            ))
+        .world
+        .as_ref()
+        .and_then(|world| world.output.as_ref())
+        .map(|output| {
+            output
+                .cuts
+                .iter()
+                .filter(|cut| !seen.contains(&cut.id))
+                .map(|cut| (cut.out_start, cut.id.clone(), cut.observer_id.clone()))
+                .collect()
         })
-        .collect();
+        .unwrap_or_default();
     placed.sort_by(|a, b| a.0.total_cmp(&b.0));
     placed
         .into_iter()

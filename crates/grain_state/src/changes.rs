@@ -1,8 +1,7 @@
 //! What a proposal changes on the program, clip by clip, and the change
 //! reel that shows it.
 
-use crate::model::{self, ClipShow, Timeline, TrackShow};
-use std::collections::HashSet;
+use crate::model::{self, Timeline};
 
 /// A clip a proposal changes, from its timeline against the program's.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -224,80 +223,9 @@ pub fn signed_frames(frames: i64) -> String {
     }
 }
 
-/// The clips `proposed` changes against `program`, by clip id: those it
-/// adds, in its order, those it changes, then those it removes.
+/// What `proposed` changes against `program` across Layer-P World and Layer-E OutputGraph.
 pub fn clip_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange> {
-    const NEAR: f64 = 1e-4;
-    type Placed<'a> = (&'a model::Track, &'a model::Clip);
-    fn placed(timeline: &Timeline) -> Vec<Placed<'_>> {
-        timeline
-            .tracks
-            .iter()
-            .flat_map(|track| track.clips.iter().map(move |clip| (track, clip)))
-            .collect()
-    }
-    let before = placed(program);
-    let after = placed(proposed);
-    let mut changes = Vec::new();
-    for (track, clip) in &after {
-        let mut change = ClipChange {
-            clip: clip.id.clone(),
-            name: clip.label().to_owned(),
-            track: track.label().to_owned(),
-            new_start: clip.timeline_start,
-            new_end: clip.end(),
-            ..ClipChange::default()
-        };
-        let Some((was_track, was)) = before.iter().find(|(_, was)| was.id == clip.id) else {
-            change.added = true;
-            changes.push(change);
-            continue;
-        };
-        change.old_start = was.timeline_start;
-        change.old_end = was.end();
-        change.moved = (clip.timeline_start - was.timeline_start).abs() > NEAR;
-        change.trimmed = (clip.duration - was.duration).abs() > NEAR;
-        change.effects = clip.effects != was.effects;
-        change.properties = clip.text != was.text
-            || clip.props != was.props
-            || clip.fx != was.fx
-            || clip.name != was.name
-            || clip.source_id != was.source_id
-            || clip
-                .source_in
-                .zip(was.source_in)
-                .is_some_and(|(now, then)| (now - then).abs() > NEAR);
-        change.retracked = track.id != was_track.id;
-        change.toggled = clip.enabled != was.enabled;
-        change.retimed = clip.speed != was.speed;
-        if change.moved
-            || change.trimmed
-            || change.effects
-            || change.properties
-            || change.retracked
-            || change.toggled
-            || change.retimed
-        {
-            changes.push(change);
-        }
-    }
-    for (track, clip) in &before {
-        if after.iter().any(|(_, now)| now.id == clip.id) {
-            continue;
-        }
-        changes.push(ClipChange {
-            clip: clip.id.clone(),
-            name: clip.label().to_owned(),
-            track: track.label().to_owned(),
-            removed: true,
-            old_start: clip.timeline_start,
-            old_end: clip.end(),
-            ..ClipChange::default()
-        });
-    }
-    changes.extend(transition_changes(program, proposed));
-    changes.extend(world_output_changes(program, proposed));
-    changes
+    world_output_changes(program, proposed)
 }
 
 /// Layer-P World summary and Layer-E OutputGraph diffs (observer cuts, optical/audio kernel ops,
@@ -529,65 +457,6 @@ fn world_output_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChan
         });
     }
 
-    changes
-}
-
-/// The transitions `proposed` adds, moves, cuts, restyles or takes off
-/// against `program`, by id: a crossfade is a change as a clip is.
-fn transition_changes(program: &Timeline, proposed: &Timeline) -> Vec<ClipChange> {
-    const NEAR: f64 = 1e-4;
-    fn fades(timeline: &Timeline) -> Vec<(&model::Track, &model::Transition)> {
-        let mut seen = HashSet::new();
-        timeline
-            .tracks
-            .iter()
-            .flat_map(|track| track.transitions.iter().map(move |fade| (track, fade)))
-            .filter(|(_, fade)| !fade.id.is_empty() && seen.insert(fade.id.clone()))
-            .collect()
-    }
-    let before = fades(program);
-    let after = fades(proposed);
-    let mut changes = Vec::new();
-    for (track, fade) in &after {
-        let mut change = ClipChange {
-            clip: fade.id.clone(),
-            transition: true,
-            name: "Transition".to_owned(),
-            track: track.label().to_owned(),
-            new_start: fade.start,
-            new_end: fade.end,
-            ..ClipChange::default()
-        };
-        let Some((was_track, was)) = before.iter().find(|(_, was)| was.id == fade.id) else {
-            change.added = true;
-            changes.push(change);
-            continue;
-        };
-        change.old_start = was.start;
-        change.old_end = was.end;
-        change.moved = (fade.start - was.start).abs() > NEAR;
-        change.trimmed = ((fade.end - fade.start) - (was.end - was.start)).abs() > NEAR;
-        change.properties = fade.from != was.from || fade.to != was.to || fade.fx != was.fx;
-        change.retracked = track.id != was_track.id;
-        if change.moved || change.trimmed || change.properties || change.retracked {
-            changes.push(change);
-        }
-    }
-    for (track, fade) in &before {
-        if after.iter().any(|(_, now)| now.id == fade.id) {
-            continue;
-        }
-        changes.push(ClipChange {
-            clip: fade.id.clone(),
-            transition: true,
-            name: "Transition".to_owned(),
-            track: track.label().to_owned(),
-            removed: true,
-            old_start: fade.start,
-            old_end: fade.end,
-            ..ClipChange::default()
-        });
-    }
     changes
 }
 

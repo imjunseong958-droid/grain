@@ -12,7 +12,7 @@ use gpui::{
     div, linear_color_stop, linear_gradient, point, prelude::*, px, AnyElement, App, Context,
     ElementId, RenderImage, Window,
 };
-use grain_state::model::{self, Timeline, TimelineShow};
+use grain_state::model::{Timeline, TimelineShow};
 use grain_ui::icons::Icon;
 use grain_ui::motion;
 use grain_ui::theme::{self, motion as scene, text};
@@ -29,16 +29,9 @@ pub use grain_ui::theme::motion::{
     CARD_TURN,
 };
 
-/// A first cut's shots, in time order, from its first picture track or Layer-E
-/// OutputGraph cuts: where each starts and its source/observer label; and how long
-/// the whole cut is.
+/// A first cut's shots, in time order, from its Layer-E OutputGraph cuts:
+/// where each starts and its observer label; and how long the whole cut is.
 pub fn cut_frames(cut: &Timeline) -> (Vec<(f64, String)>, f64) {
-    let track_duration = cut
-        .tracks
-        .iter()
-        .flat_map(|track| track.clips.iter())
-        .map(|clip| clip.end())
-        .fold(0.0, f64::max);
     let world_duration = cut
         .world
         .as_ref()
@@ -55,39 +48,23 @@ pub fn cut_frames(cut: &Timeline) -> (Vec<(f64, String)>, f64) {
             end
         })
         .unwrap_or(0.0);
-    let duration = track_duration
-        .max(world_duration)
-        .max(if cut.duration.is_finite() {
-            cut.duration.max(0.0)
-        } else {
-            0.0
-        });
+    let duration = world_duration.max(if cut.duration.is_finite() {
+        cut.duration.max(0.0)
+    } else {
+        0.0
+    });
     let mut frames: Vec<(f64, String)> = cut
-        .tracks
-        .iter()
-        .find(|track| track.kind == model::TrackKind::Video && !track.clips.is_empty())
-        .map(|track| {
-            track
-                .clips
+        .world
+        .as_ref()
+        .and_then(|world| world.output.as_ref())
+        .map(|output| {
+            output
+                .cuts
                 .iter()
-                .map(|clip| {
-                    (
-                        clip.timeline_start,
-                        clip.source_id.clone().unwrap_or_default(),
-                    )
-                })
+                .map(|oc| (oc.out_start, oc.observer_id.clone()))
                 .collect()
         })
         .unwrap_or_default();
-    if frames.is_empty()
-        && let Some(output) = cut.world.as_ref().and_then(|world| world.output.as_ref())
-    {
-        frames = output
-            .cuts
-            .iter()
-            .map(|oc| (oc.out_start, oc.observer_id.clone()))
-            .collect();
-    }
     frames.sort_by(|a, b| a.0.total_cmp(&b.0));
     (frames, duration)
 }

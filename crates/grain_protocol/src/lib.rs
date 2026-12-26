@@ -32,9 +32,8 @@ pub use state::{
 };
 pub use status::{ProjectionStatus, ProposalStatus, RenderCodec, RenderQuality, RenderStatus};
 pub use view::{
-    TimelineView, ViewClip, ViewEffect, ViewObserverCut, ViewOutputGraph, ViewOutputKernelOp,
-    ViewOutputOverlay, ViewParam, ViewSequence, ViewSource, ViewTrack, ViewTrackKind,
-    ViewTransition, ViewWarp, ViewWarpKnot, ViewWorld,
+    TimelineView, ViewObserverCut, ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay,
+    ViewSequence, ViewSource, ViewWarp, ViewWarpKnot, ViewWorld,
 };
 pub use wire_types::{
     AttrColumnSummary, AttrType, AttrValue, CreatedProject, Focus, FocusScope, GenerationSettings,

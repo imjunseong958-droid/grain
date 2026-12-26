@@ -4,22 +4,17 @@
 //! change on one clip said in a line of its own ([`colour_change`]).
 
 use grain_state::changes::ClipChange;
-use grain_state::model::{ClipShow, Timeline, TimelineShow, ViewEffect};
+use grain_state::model::{Timeline, TimelineShow, ViewOutputKernelOp};
 use serde_json::Value;
 
-/// Whether an effect is a colour one, by its id or `kernel.fx` `stdlib` parameter.
-fn is_colour_effect(effect: &ViewEffect) -> bool {
-    let id = effect.fx.to_lowercase();
-    if id == "kernel.fx" || id.starts_with("kernel.fx@") {
-        let stdlib = effect
-            .params
-            .get("stdlib")
-            .and_then(|p| p.value())
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_lowercase();
-        return stdlib.starts_with("grade.") || stdlib.contains("cdl");
-    }
+/// Whether a Layer-E optical op is a colour/grading operation.
+fn is_colour_op(op: &ViewOutputKernelOp) -> bool {
+    let id = op
+        .op
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&op.kind)
+        .to_lowercase();
     id.starts_with("color.")
         || id.starts_with("colour.")
         || [
@@ -30,6 +25,7 @@ fn is_colour_effect(effect: &ViewEffect) -> bool {
             "curve",
             "balance",
             "saturation",
+            "cdl",
         ]
         .iter()
         .any(|word| id.contains(word))
@@ -77,9 +73,9 @@ fn param_value(value: &Value) -> Option<String> {
     }
 }
 
-/// A clip's colour change, said on its card in a line of its own when it
-/// is all the proposal changes: "B003_C011 · Basic", and what it sets
-/// ("P0 0.5, P1 1.1"). None for anything else.
+/// A Layer-E optical colour change, said on its card in a line of its own when it
+/// is all the proposal changes: "<name> · Basic", and what it sets
+/// ("Exposure 0.5, Contrast 1.1"). None for anything else.
 pub fn colour_change(
     program: &Timeline,
     proposed: &Timeline,
@@ -91,52 +87,37 @@ pub fn colour_change(
     if !change.effects || change.transition || change.added || change.removed {
         return None;
     }
+    let op_id = change.clip.strip_prefix("optical:")?;
     let before = program
-        .clip(&change.clip)
-        .map(|(_, clip)| clip.effects.clone())
-        .unwrap_or_default();
-    let (_, now) = proposed.clip(&change.clip)?;
-    // Only what holds still: keyframes are no one value.
-    let still = |effect: &ViewEffect| -> serde_json::Map<String, Value> {
-        effect
-            .params
-            .iter()
-            .filter_map(|(key, param)| {
-                let value = param.value()?;
-                (!value.is_array() && !value.is_object()).then(|| (key.clone(), value.clone()))
-            })
-            .collect()
-    };
-    for effect in &now.effects {
-        let fx = effect.fx.as_str();
-        let old = before.iter().find(|old| old.fx == fx);
-        let old_params = old.map(still).unwrap_or_default();
-        let new_params = still(effect);
-        if old.is_some() && old_params == new_params {
-            continue;
-        }
-        if !is_colour_effect(effect) {
-            return None;
-        }
-        let label_id = new_params
-            .get("stdlib")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(fx);
-        let title = format!("{} · {}", change.name, effect_label(label_id));
-        let params = new_params
-            .iter()
-            .filter(|(key, value)| {
-                *key != "stdlib" && (old.is_none() || old_params.get(*key) != Some(*value))
-            })
-            .filter_map(|(key, value)| {
-                param_value(value).map(|value| format!("{} {value}", effect_label(key)))
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Some((title, params));
+        .world
+        .as_ref()
+        .and_then(|w| w.output.as_ref())
+        .and_then(|o| o.optical_ops.iter().find(|op| op.id == op_id));
+    let now = proposed
+        .world
+        .as_ref()
+        .and_then(|w| w.output.as_ref())
+        .and_then(|o| o.optical_ops.iter().find(|op| op.id == op_id))?;
+    if !is_colour_op(now) {
+        return None;
     }
-    None
+    let label_id = now
+        .op
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&now.kind);
+    let title = format!("{} · {}", change.name, effect_label(label_id));
+    let params = now
+        .params
+        .iter()
+        .filter(|(key, value)| before.is_none_or(|old| old.params.get(*key) != Some(*value)))
+        .filter_map(|(key, value)| {
+            param_value(&serde_json::json!(value))
+                .map(|formatted| format!("{} {formatted}", effect_label(key)))
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some((title, params))
 }
 
 /// A script line's words, a quoted phrase ("A lower third") one word.
@@ -270,17 +251,17 @@ pub fn describe_script_line(
     let word = |index: usize| words.get(index).cloned().unwrap_or_default();
     let clip_name = |id: &str| {
         program
-            .clip(id)
-            .or_else(|| proposed.and_then(|cut| cut.clip(id)))
-            .map(|(_, clip)| media_stem(clip.label()).to_owned())
+            .output_cut(id)
+            .or_else(|| proposed.and_then(|cut| cut.output_cut(id)))
+            .map(|cut| format!("{} ({})", cut.id, cut.observer_id))
             .unwrap_or_else(|| id.to_owned())
     };
     let span = |id: &str| {
-        program.clip(id).map(|(_, clip)| {
+        program.output_cut(id).map(|cut| {
             format!(
                 "{}\u{2009}–\u{2009}{}",
-                clock_time(clip.timeline_start),
-                clock_time(clip.end())
+                clock_time(cut.out_start),
+                clock_time(cut.out_start + cut.duration)
             )
         })
     };
@@ -307,13 +288,7 @@ pub fn describe_script_line(
         ),
         "add" if words.len() >= 2 => {
             let kind = word(1);
-            let mut text = script_value(&words, "text");
-            if text.is_empty() {
-                text = proposed
-                    .and_then(|cut| cut.clip(&word(2)))
-                    .and_then(|(_, clip)| clip.name.clone())
-                    .unwrap_or_default();
-            }
+            let text = script_value(&words, "text");
             let description = if text.is_empty() {
                 format!("Add a {kind}")
             } else {

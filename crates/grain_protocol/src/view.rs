@@ -4,7 +4,6 @@
 //! sequence playback metadata. Edits go back exclusively as typed operations ([`EditOp`](crate::EditOp)).
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
 /// A project view carried by editor snapshots (`WIRE_VERSION = 3`).
@@ -14,7 +13,6 @@ pub struct TimelineView {
     pub name: String,
     pub sources: Vec<ViewSource>,
     pub sequences: Vec<ViewSequence>,
-    pub tracks: Vec<ViewTrack>,
     /// The first sequence's id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sequence: Option<String>,
@@ -144,15 +142,16 @@ impl TimelineView {
         }
     }
 
-    /// Clip `id` of the first sequence, and the track it is on.
-    pub fn clip(&self, id: &str) -> Option<(&ViewTrack, &ViewClip)> {
-        self.tracks.iter().find_map(|track| {
-            track
-                .clips
-                .iter()
-                .find(|clip| clip.id == id)
-                .map(|clip| (track, clip))
-        })
+    /// Layer-E observer cut `id` of the active sequence (accepts either `<id>` or `cut:<id>`).
+    pub fn output_cut(&self, id: &str) -> Option<&ViewObserverCut> {
+        let id = id.strip_prefix("cut:").unwrap_or(id);
+        self.world
+            .as_ref()?
+            .output
+            .as_ref()?
+            .cuts
+            .iter()
+            .find(|cut| cut.id == id)
     }
 
     /// Media `id`.
@@ -174,9 +173,9 @@ impl TimelineView {
         })
     }
 
-    /// Whether the first sequence has any playable program content (clips or a 4D World / OutputGraph).
+    /// Whether the first sequence has any playable program content (4D World / OutputGraph).
     pub fn has_clips(&self) -> bool {
-        self.tracks.iter().any(|track| !track.clips.is_empty()) || self.has_world_program()
+        self.has_world_program()
     }
 
     /// The whole frame nearest `seconds`, at [`TimelineView::rate`].
@@ -269,137 +268,6 @@ pub struct ViewSequence {
     pub metres: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warp: Option<ViewWarp>,
-}
-
-/// What a track holds (retained for proposal diffing of existing media/sequence documents).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ViewTrackKind {
-    #[default]
-    Video,
-    Audio,
-    Subtitle,
-}
-
-/// Minimal track summary (for proposal diff cards on legacy documents).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ViewTrack {
-    pub id: String,
-    #[serde(rename = "type")]
-    pub kind: ViewTrackKind,
-    pub enabled: bool,
-    pub clips: Vec<ViewClip>,
-    pub transitions: Vec<ViewTransition>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-}
-
-/// Minimal clip summary (for proposal diff cards on legacy documents).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ViewClip {
-    pub id: String,
-    pub timeline_start: f64,
-    pub duration: f64,
-    pub start_frame: i64,
-    pub duration_frames: i64,
-    pub enabled: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
-    pub source_in: Option<f64>,
-    #[serde(rename = "out", skip_serializing_if = "Option::is_none")]
-    pub source_out: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub speed: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub speed_ratio: Option<String>,
-    #[serde(skip_serializing_if = "is_false")]
-    pub reverse: bool,
-    pub kind: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source_rate: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sequence_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fx: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub props: BTreeMap<String, ViewParam>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<ViewEffect>,
-    #[serde(skip)]
-    pub media_name: Option<String>,
-}
-
-impl ViewClip {
-    pub fn end(&self) -> f64 {
-        self.timeline_start + self.duration
-    }
-
-    pub fn end_frame(&self) -> i64 {
-        self.start_frame + self.duration_frames
-    }
-}
-
-/// An effect summary on a clip (for proposal diff cards).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ViewEffect {
-    pub fx: String,
-    pub version: u32,
-    pub enabled: bool,
-    pub doc: Option<String>,
-    pub params: BTreeMap<String, ViewParam>,
-}
-
-/// A parameter value as a view gives it: static JSON value or opaque keyframe array.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ViewParam {
-    Keyed(Vec<Value>),
-    Value(Value),
-}
-
-impl Default for ViewParam {
-    fn default() -> Self {
-        Self::Value(Value::Null)
-    }
-}
-
-impl ViewParam {
-    /// Its static value; none for keyframes.
-    pub fn value(&self) -> Option<&Value> {
-        match self {
-            Self::Value(value) => Some(value),
-            Self::Keyed(_) => None,
-        }
-    }
-}
-
-/// A transition across a cut between two clips (for proposal diff cards).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ViewTransition {
-    pub id: String,
-    pub from: String,
-    pub to: String,
-    pub fx: String,
-    pub version: u32,
-    pub align: String,
-    pub start: f64,
-    pub end: f64,
-    pub duration: f64,
-}
-
-fn is_false(flag: &bool) -> bool {
-    !*flag
 }
 
 fn is_zero(count: &usize) -> bool {

@@ -26,9 +26,9 @@ pub use grain_protocol::GeoSpreadsheet;
 pub use grain_protocol::{
     Author, AuthorKind, EditOp, EditWarp, EditWarpKnot, ErrorCode, PendingProposal,
     ProjectionStatus, ProposalEntry, ProposalFreshness, ProposalStatus, ProposalVersion,
-    RenderCodec, RenderQuality, RenderStatus, TimelineView, ViewClip, ViewEffect, ViewObserverCut,
-    ViewOutputGraph, ViewOutputKernelOp, ViewOutputOverlay, ViewParam, ViewSequence, ViewSource,
-    ViewTrack, ViewTrackKind, ViewTransition, ViewWarp, ViewWarpKnot, ViewWorld,
+    RenderCodec, RenderQuality, RenderStatus, TimelineView, ViewObserverCut, ViewOutputGraph,
+    ViewOutputKernelOp, ViewOutputOverlay, ViewSequence, ViewSource, ViewWarp, ViewWarpKnot,
+    ViewWorld,
 };
 
 /// An event from the bridge. Each [`Command`](crate::Command) says which events answer it.
