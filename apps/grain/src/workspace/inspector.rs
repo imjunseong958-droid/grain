@@ -359,7 +359,10 @@ impl InspectorView {
 
             if rows.is_empty() {
                 table = table.child(div().p(px(space::S12)).child(ui::label(
-                    format!("No {} attributes on this clip.", self.attr_class.label()),
+                    format!(
+                        "No {} attributes on this geometry.",
+                        self.attr_class.label()
+                    ),
                     text::META,
                     theme::ink3(),
                 )));
@@ -414,7 +417,7 @@ impl InspectorView {
                 .border_color(theme::line())
                 .p(px(space::S16))
                 .child(ui::label(
-                    "No procedural `gen=mesh@1` clips active in this sequence.",
+                    "No procedural World geometry domains or mesh clips active in this sequence.",
                     text::BODY,
                     theme::ink3(),
                 ))
